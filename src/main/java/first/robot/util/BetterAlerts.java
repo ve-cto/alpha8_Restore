@@ -28,6 +28,7 @@ public class BetterAlerts {
     
     private BetterAlerts() {
         alertInvalidReferenceErrorID = newAlert("", Level.MEDIUM, "BetterAlerts Errors");
+        setAlert(alertInvalidReferenceErrorID, false);
     }
 
   /*
