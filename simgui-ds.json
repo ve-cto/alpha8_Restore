@@ -1,5 +1,6 @@
 {
   "Display": {"window": {"visible": false}},
+  "System Joysticks": {"window": {"enabled": false}},
   "keyboardJoysticks": [{
     "axisConfig": [{
       "decKey": 546,
@@ -56,5 +57,6 @@
     "buttonCount": 0,
     "povCount": 0
   }],
-  "robotJoysticks": [{"guid": "03006316632500007505000000000000"}]
+  "robotJoysticks": [{"guid": "03006316632500007505000000016800"}],
+  "useEnableDisableHotkeys": true
 }

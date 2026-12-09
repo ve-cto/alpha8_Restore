@@ -25,8 +25,6 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
     private final Robot robot;
     private CommandXboxController primaryJoystick = new CommandXboxController(Constants.Controller.kDriverControllerPort);
 
-    private Trigger t_enabled = new Trigger(() -> RobotState.isEnabled());
-
     private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
     private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
 
