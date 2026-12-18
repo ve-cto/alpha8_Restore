@@ -1,17 +1,10 @@
 package first.robot.opmode;
 
-import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandXboxController;
-import org.wpilib.command3.button.RobotModeTriggers;
-import org.wpilib.driverstation.DriverStation;
-import org.wpilib.driverstation.GenericHID.RumbleType;
-import org.wpilib.hardware.hal.RobotMode;
-import org.wpilib.driverstation.RobotState;
 import org.wpilib.opmode.PeriodicOpMode;
 
 import first.robot.Constants;
 import first.robot.Robot;
-import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
 import org.wpilib.units.measure.AngularVelocity;
 

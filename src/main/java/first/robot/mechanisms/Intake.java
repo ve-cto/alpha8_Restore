@@ -22,21 +22,20 @@
 
 package first.robot.mechanisms;
 
-import java.util.function.DoubleSupplier;
-import java.util.function.Supplier;
-import java.util.stream.DoubleStream;
-
-import org.wpilib.command3.Command;
-import org.wpilib.command3.Mechanism;
-import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.units.measure.Voltage;
-
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.CoastOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 
 import first.robot.Constants;
 import first.robot.util.CANUtil;
+
+import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
+
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.units.measure.Voltage;
 
 public class Intake implements Mechanism {
     private CANUtil kCANUtil = CANUtil.getInstance(); 

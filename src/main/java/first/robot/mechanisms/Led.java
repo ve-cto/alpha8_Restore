@@ -23,31 +23,21 @@
 package first.robot.mechanisms;
 
 import static org.wpilib.units.Units.Percent;
+import static org.wpilib.units.Units.Second;
 
 import java.util.Map;
-import java.util.prefs.BackingStoreException;
 
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Trigger;
-import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.led.AddressableLED;
 import org.wpilib.hardware.led.AddressableLEDBuffer;
-import org.wpilib.hardware.led.AddressableLEDBufferView;
 import org.wpilib.hardware.led.LEDPattern;
 import org.wpilib.hardware.led.LEDPattern.GradientType;
-import org.wpilib.math.util.Units;
 import org.wpilib.system.Timer;
-import org.wpilib.telemetry.Telemetry;
-import org.wpilib.units.DimensionlessUnit;
-import org.wpilib.units.measure.Dimensionless;
 import org.wpilib.util.Alert;
 import org.wpilib.util.Color;
-import org.wpilib.util.Color8Bit;
-import static org.wpilib.units.Units.Second;
-import static org.wpilib.units.Units.Seconds;
 
 import first.robot.Constants;
 import first.robot.util.BetterAlerts;

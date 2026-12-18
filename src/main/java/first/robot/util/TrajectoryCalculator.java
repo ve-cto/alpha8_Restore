@@ -22,23 +22,20 @@
 
 package first.robot.util;
 
+import com.ctre.phoenix6.swerve.SwerveDrivetrain.SwerveDriveState;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.Supplier;
 
-import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.MatchState;
-import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.interpolation.InterpolatingDoubleTreeMap;
 
-import com.ctre.phoenix6.swerve.SwerveDrivetrain.SwerveDriveState;
 
 public class TrajectoryCalculator implements Mechanism {
     private final Pose2d blueHubPose = new Pose2d(4.65, 4, new Rotation2d());

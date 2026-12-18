@@ -5,39 +5,39 @@ import static org.wpilib.units.Units.*;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-import com.ctre.phoenix6.CANBus;
-import com.ctre.phoenix6.SignalLogger;
+// import com.ctre.phoenix6.CANBus;
+// import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.Utils;
 import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
-import com.ctre.phoenix6.swerve.SwerveDrivetrain;
+// import com.ctre.phoenix6.swerve.SwerveDrivetrain;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.ctre.phoenix6.swerve.utility.PhoenixPIDController;
-import com.pathplanner.lib.auto.AutoBuilder;
+// import com.pathplanner.lib.auto.AutoBuilder;
 // import frc.robot.FlippingAutoBuilder;
-import com.pathplanner.lib.config.PIDConstants;
-import com.pathplanner.lib.config.RobotConfig;
-import com.pathplanner.lib.controllers.PPHolonomicDriveController;
+// import com.pathplanner.lib.config.PIDConstants;
+// import com.pathplanner.lib.config.RobotConfig;
+// import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.command3.Command;
-import org.wpilib.command3.Coroutine;
+// import org.wpilib.command3.Coroutine;
 import org.wpilib.command3.Mechanism;
-import org.wpilib.command3.sysid.SysIdRoutine;
+// import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.DriverStation;
+// import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.RobotBase;
-import org.wpilib.hardware.bus.CANPort;
+// import org.wpilib.framework.RobotBase;
+// import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
+// import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.tunable.Selectable;
+// import org.wpilib.tunable.Selectable;
 // import org.wpilib.util.sendable.SendableBuilder;
 
 // import org.wpilib.wpilib.DriverStation;
@@ -74,24 +74,24 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
     private boolean m_hasAppliedOperatorPerspective = false;
     
     /** Swerve request to apply during robot-centric path following */
-    private final SwerveRequest.ApplyRobotVelocity m_pathApplyRobotSpeeds = new SwerveRequest.ApplyRobotVelocity();
+    // private final SwerveRequest.ApplyRobotVelocity m_pathApplyRobotSpeeds = new SwerveRequest.ApplyRobotVelocity();
     
     /* Swerve requests to apply during SysId characterization */
-    private final SwerveRequest.SysIdSwerveTranslation m_translationCharacterization = new SwerveRequest.SysIdSwerveTranslation();
-    private final SwerveRequest.SysIdSwerveSteerGains m_steerCharacterization = new SwerveRequest.SysIdSwerveSteerGains();
-    private final SwerveRequest.SysIdSwerveRotation m_rotationCharacterization = new SwerveRequest.SysIdSwerveRotation();
+    // private final SwerveRequest.SysIdSwerveTranslation m_translationCharacterization = new SwerveRequest.SysIdSwerveTranslation();
+    // private final SwerveRequest.SysIdSwerveSteerGains m_steerCharacterization = new SwerveRequest.SysIdSwerveSteerGains();
+    // private final SwerveRequest.SysIdSwerveRotation m_rotationCharacterization = new SwerveRequest.SysIdSwerveRotation();
     
     // set up drive request specifically for driving to a pose
     private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
-    private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
+    // private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
     
     private final CANUtil kCANUtil = CANUtil.getInstance();
     
-    @SuppressWarnings("unused") 
-    private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
-    .withDeadband(MaxSpeed * Constants.Swerve.kDeadbandFraction)
-    .withRotationalDeadband(MaxAngularRate * Constants.Swerve.kDeadbandFraction) // Add a `% deadband
-    .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
+    // @SuppressWarnings("unused") 
+    // private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
+    // .withDeadband(MaxSpeed * Constants.Swerve.kDeadbandFraction)
+    // .withRotationalDeadband(MaxAngularRate * Constants.Swerve.kDeadbandFraction) // Add a `% deadband
+    // .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
     
     /* SysId routine for characterizing translation. This is used to find PID gains for the drive motors. */
     // private final SysIdRoutine m_sysIdRoutineTranslation = new SysIdRoutine(
@@ -126,7 +126,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
     //     )
     // );
     
-    @SuppressWarnings("unused") 
+    // @SuppressWarnings("unused") 
     /*
     * SysId routine for characterizing rotation.
     * This is used to find PID gains for the FieldCentricFacingAngle HeadingController.

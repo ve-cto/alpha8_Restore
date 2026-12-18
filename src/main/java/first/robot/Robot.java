@@ -4,32 +4,30 @@
 
 package first.robot;
 
+import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.signals.InvertedValue;
+import com.ctre.phoenix6.swerve.SwerveRequest;
+
+import first.robot.Telemetry;
+import first.robot.generated.TunerConstants;
+import first.robot.mechanisms.CommandSwerveDrivetrain;
+import first.robot.mechanisms.Feeder;
+import first.robot.mechanisms.HoodedShooter;
+import first.robot.mechanisms.Led;
+import first.robot.mechanisms.SimpleFlywheel;
+import first.robot.mechanisms.Stopper;
+import first.robot.util.BetterAlerts;
+import first.robot.util.CANUtil;
+
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.RobotModeTriggers;
-import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.framework.OpModeRobot;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.system.RobotController;
-
-import first.robot.Telemetry;
-
-import com.ctre.phoenix6.CANBus;
-import com.ctre.phoenix6.signals.InvertedValue;
-import com.ctre.phoenix6.swerve.SwerveRequest;
-
-import first.robot.generated.TunerConstants;
-import first.robot.mechanisms.CommandSwerveDrivetrain;
-import first.robot.mechanisms.Feeder;
-import first.robot.mechanisms.HoodedShooter;
-import first.robot.mechanisms.Led;
-import first.robot.mechanisms.Stopper;
-import first.robot.util.BetterAlerts;
-import first.robot.util.CANUtil;
-import first.robot.mechanisms.SimpleFlywheel;
 
 import static org.wpilib.units.Units.*;
 
@@ -54,7 +52,6 @@ public class Robot extends OpModeRobot {
 	private Trigger t_dsattached = new Trigger(() -> RobotState.isDSAttached());
 	private Trigger t_rslstate = new Trigger(() -> RobotController.getRSLState());
 	private Trigger t_brownedout = new Trigger(() -> RobotController.isBrownedOut());
-	// RobotModeTriggers provides that of Disabled, Teleop, Auto, and Util.
 
 	public Robot() {
 		m_led.setDefaultCommand(m_led.handleDefault());

@@ -45,7 +45,9 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.Models;
 import org.wpilib.simulation.FlywheelSim;
 import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
 import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.util.Alert.Level;
 
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
@@ -113,13 +115,25 @@ public class SimpleFlywheel implements Mechanism {
         return id;
     }
 
-    public boolean setGains(int id, double kP, double kI, double kD, double kS, double kV) {
+    public StatusCode setGains(int id, double kP, double kI, double kD, double kS, double kV) {
         return applySlot0Configs(id, new Slot0Configs().withKP(kP).withKI(kI).withKD(kD).withKV(kV).withKS(kS));
     }
+    public void setGains(double kP, double kI, double kD, double kS, double kV) {
+        Slot0Configs config = new Slot0Configs().withKP(kP).withKI(kI).withKD(kD).withKV(kV).withKS(kS);
+        for (int i = 0; i < devices.size(); i++) {
+            applySlot0Configs(i, config);
+        }
+    }
 
-    private boolean applySlot0Configs(int id, Slot0Configs config) {
+    private StatusCode applySlot0Configs(int id, Slot0Configs config) {
         StatusCode status = devices.get(id).device.getConfigurator().apply(config);
-        return status.isOK();
+        if (!status.isOK()) {
+            bAlerts.newAlert(
+                String.format("Device '%s' (ID %s, CANBus %s) has reported abnormal StatusCode %s during configuration. Timestamp: %s", devices.get(id).name, devices.get(id).device.getDeviceID(), devices.get(id).device.getNetwork().toString(), status.name(), Timer.getMonotonicTimestamp()), 
+                Level.HIGH, 
+                "CANAlerts");
+        }
+        return status;
     }
 
     private boolean setMechanismVelocity(AngularVelocity vel) {
@@ -186,7 +200,6 @@ public class SimpleFlywheel implements Mechanism {
 
     // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-    private boolean t = false;
     public void simulationPeriodic() {
         if (!RobotBase.isSimulation()) return;
         synchronized (simDevices) {

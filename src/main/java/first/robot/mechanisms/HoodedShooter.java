@@ -23,9 +23,6 @@
 package first.robot.mechanisms;
 
 import static org.wpilib.units.Units.Degrees;
-import static org.wpilib.units.Units.Radian;
-import static org.wpilib.units.Units.Radians;
-import static org.wpilib.units.Units.Rotations;
 import static org.wpilib.units.Units.Seconds;
 import static org.wpilib.units.Units.Volts;
 
@@ -47,9 +44,7 @@ import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.discrete.DigitalInput;
 import org.wpilib.math.filter.LinearFilter;
 import org.wpilib.math.system.DCMotor;
-import org.wpilib.math.system.LinearSystem;
 import org.wpilib.math.system.Models;
-import org.wpilib.simulation.DIOSim;
 import org.wpilib.simulation.DCMotorSim;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
