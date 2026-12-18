@@ -27,10 +27,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
 
-import org.wpilib.command3.Command;
-import org.wpilib.command3.Mechanism;
-import org.wpilib.units.measure.AngularVelocity;
-
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
@@ -39,9 +35,23 @@ import com.ctre.phoenix6.controls.CoastOut;
 import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
+import com.ctre.phoenix6.sim.TalonFXSimState;
+
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.math.filter.LinearFilter;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.system.Models;
+import org.wpilib.simulation.FlywheelSim;
+import org.wpilib.system.RobotController;
+import org.wpilib.units.measure.AngularVelocity;
 
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
+
+import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
 
 public class SimpleFlywheel implements Mechanism {
     private CANUtil kCANUtil = CANUtil.getInstance();
@@ -54,11 +64,35 @@ public class SimpleFlywheel implements Mechanism {
     ) {}
     private final List<deviceEntry> devices = Collections.synchronizedList(new ArrayList<>());
     
+    private record simDeviceEntry(
+        FlywheelSim fwsim,
+        TalonFXSimState tfxsim,
+        double ratio
+    ) {}
+    private final List<simDeviceEntry> simDevices = Collections.synchronizedList(new ArrayList<>());
+
     private final VelocityVoltage c_velocityVoltage = new VelocityVoltage(0).withSlot(0);
     private final CoastOut c_coastOut = new CoastOut();
 
-    public SimpleFlywheel() {}
-    public void periodic() {}
+    private AngularVelocity mechanismVelocitySetpoint = RotationsPerSecond.of(0);
+
+    private LinearFilter mechanismVelocityFilter = LinearFilter.movingAverage(5);
+    private AngularVelocity mechanismVelocityFilteredValue = RotationsPerSecond.of(0);
+    // private int alertMechanismVelocityId = -1; 
+
+    public SimpleFlywheel() {
+        // alertMechanismVelocityId = bAlerts.newAlert("", Level.LOW, "SimpleFlywheel");
+    }
+   
+    public void periodic() {
+        // bAlerts.setAlertContents(alertMechanismVelocityId, getMechanismVelocity().toLongString());
+
+        mechanismVelocityFilteredValue = RotationsPerSecond.of(mechanismVelocityFilter.calculate(getUnfilteredMechanismVelocity().in(RotationsPerSecond)));
+    }
+    
+    private boolean exists(int id) {
+        return id >= 0 && id < devices.size();
+    }
 
     public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert, double ratio) {
         int id = devices.size();
@@ -67,12 +101,20 @@ public class SimpleFlywheel implements Mechanism {
         device.getConfigurator().apply(config);
         deviceEntry entry = new deviceEntry(name, device, ratio);
         devices.add(entry);
-        kCANUtil.registerDevice(name, deviceId, CANUtil.DeviceType.TalonFX, devices.get(id).device);
+        if (RobotBase.isSimulation()) {
+            simDeviceEntry sEntry = new simDeviceEntry(
+                new FlywheelSim(Models.flywheelFromPhysicalConstants(DCMotor.getKrakenX60(1), 0.004, ratio), 
+                DCMotor.getKrakenX60(1)), device.getSimState(),
+                ratio
+            );
+            simDevices.add(sEntry);
+        }
+        kCANUtil.registerDevice(name, deviceId, bus, CANUtil.DeviceType.TalonFX, devices.get(id).device);
         return id;
     }
-    
-    private boolean exists(int id) {
-        return id >= 0 && id < devices.size();
+
+    public boolean setGains(int id, double kP, double kI, double kD, double kS, double kV) {
+        return applySlot0Configs(id, new Slot0Configs().withKP(kP).withKI(kI).withKD(kD).withKV(kV).withKS(kS));
     }
 
     private boolean applySlot0Configs(int id, Slot0Configs config) {
@@ -80,19 +122,16 @@ public class SimpleFlywheel implements Mechanism {
         return status.isOK();
     }
 
-    public boolean setGains(int id, double kP, double kI, double kD, double kS, double kV) {
-        return applySlot0Configs(id, new Slot0Configs().withKP(kP).withKI(kI).withKD(kD).withKV(kV).withKS(kS));
-    }
-
-    private boolean setVelocity(AngularVelocity vel) {
+    private boolean setMechanismVelocity(AngularVelocity vel) {
         synchronized (devices) {
             for (deviceEntry device : devices) {
                 StatusCode status = device.device.setControl(c_velocityVoltage.withVelocity(vel.times(device.ratio)));
                 if (status.isError()) {
-                    // TODO: handle errors
+                    // TODO: handle errors, out of range error
                 }
             }
         }
+        mechanismVelocitySetpoint = vel;
         return true;
     }
     
@@ -105,33 +144,58 @@ public class SimpleFlywheel implements Mechanism {
                 }
             }
         }
+        mechanismVelocitySetpoint = RotationsPerSecond.of(0);
         return true;
-    }
-
-    // public AngularVelocity getVelocity(int id) {
-    //     return devices.get(id).device.getVelocity().getValue();
-    // }
-    public AngularVelocity getMotorVelocity() {
-        return devices.get(0).device.getVelocity().getValue();
-    }
-    public AngularVelocity getMechanismVelocity() {
-        return devices.get(0).device.getVelocity().getValue().div(devices.get(0).ratio);
     }
 
     public Command setMechanismVelocity(Supplier<AngularVelocity> velocity) {
         return run(coroutine -> {
             while (true) {
-                setVelocity(velocity.get());
+                setMechanismVelocity(velocity.get());
+                // bAlerts.setAlertContents(alertMechanismVelocityId, velocity.get().toLongString());
                 coroutine.yield();
             }
         }).named("SimpleFlywheel.setMechanismVelocity");
     }
-    public Command coast() {
+
+    public Command stop() {
         return run(coroutine -> {
             while (true) {
                 stopMotors();
                 coroutine.yield();
             }
-        }).named("SimpleFlywheel.coast");
+        }).named("SimpleFlywheel.stop");
+    }
+    
+    public AngularVelocity getMotorVelocity(int id) {
+        return devices.get(id).device.getVelocity().getValue();
+    }
+
+    public AngularVelocity getUnfilteredMechanismVelocity() {
+        if (exists(0)) return devices.get(0).device.getVelocity().getValue().div(devices.get(0).ratio);
+        return RotationsPerSecond.of(0);
+    }
+
+    public AngularVelocity getMechanismVelocity() {
+        return mechanismVelocityFilteredValue;
+    }
+
+    public AngularVelocity getMechanismVelocitySetpoint() {
+        return mechanismVelocitySetpoint;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private boolean t = false;
+    public void simulationPeriodic() {
+        if (!RobotBase.isSimulation()) return;
+        synchronized (simDevices) {
+            for (simDeviceEntry simDevice : simDevices) {
+                simDevice.tfxsim.setSupplyVoltage(RobotController.getBatteryVoltage());
+                simDevice.fwsim.setInputVoltage(simDevice.tfxsim.getMotorVoltage());
+                simDevice.fwsim.update(0.02);
+                simDevice.tfxsim.setRotorVelocity(RadiansPerSecond.of(simDevice.fwsim.getAngularVelocity()));
+            }
+        }
     }
 }

@@ -34,6 +34,7 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.system.Timer;
 import org.wpilib.util.Alert;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -59,6 +60,7 @@ public class CANUtil implements Mechanism {
     private record CANDeviceEntry(
         String name,
         int canId,
+        CANBus canBus,
         DeviceType type,
         Object device,
         ArrayList<Integer> alertList,
@@ -66,6 +68,7 @@ public class CANUtil implements Mechanism {
     ) {}
 
     private Timer refreshTimer = new Timer();
+    private Timer initialDelayTimer = new Timer();
 
     private static final List<CANDeviceEntry> devices = Collections.synchronizedList(new ArrayList<>());
 
@@ -76,9 +79,15 @@ public class CANUtil implements Mechanism {
 
     public CANUtil() {
         refreshTimer.start();
+        initialDelayTimer.start();
     }
 
     public void periodic() {
+        if (initialDelayTimer.hasElapsed(3)) {
+            initialDelayTimer.stop();
+        } else {
+            return;
+        }
         if (refreshTimer.hasElapsed(Seconds.of(0.5))) {
             synchronized (devices) {
                 for (CANDeviceEntry entry : devices) {
@@ -90,8 +99,8 @@ public class CANUtil implements Mechanism {
         }
     }
 
-    public void registerDevice(String deviceName, int deviceId, DeviceType deviceType, Object device) {
-        CANDeviceEntry entry = new CANDeviceEntry(deviceName, deviceId, deviceType, device, new ArrayList<Integer>(), new ArrayList<Boolean>());
+    public void registerDevice(String deviceName, int deviceId, CANBus canBus, DeviceType deviceType, Object device) {
+        CANDeviceEntry entry = new CANDeviceEntry(deviceName, deviceId, canBus, deviceType, device, new ArrayList<Integer>(), new ArrayList<Boolean>());
         entry.alertList.add(-1); // Load each entry with 4 alerts
         entry.alertList.add(-1);
         entry.alertList.add(-1);
@@ -108,14 +117,15 @@ public class CANUtil implements Mechanism {
         switch (entry.type) {
         case TalonFX:
             TalonFX fx = (TalonFX) entry.device();
+            
             if (!fx.isConnected() || disconnectSimulated) {
-                updateEntryAlert(entry, 0, true, String.format("Device '%s' (ID %s) is disconnected from the CAN bus. Timestamp: %s", entry.name, entry.canId, Timer.getMonotonicTimestamp()));
+                updateEntryAlert(entry, 0, true, String.format("Device '%s' (ID %s, CANBus %s) is disconnected from the CAN bus. Timestamp: %s", entry.name, entry.canId, entry.canBus.toString(), Timer.getMonotonicTimestamp()));
                 entry.faultList.set(0, true);
                 updateEntryAlert(entry, 1, false, "", Alert.Level.MEDIUM);
             } else {
                 updateEntryAlert(entry, 0, false, "");
                 if (entry.faultList.get(0)) {
-                    updateEntryAlert(entry, 1, true, String.format("Device '%s' (ID %s) was previously disconnected from the CAN bus.", entry.name, entry.canId, Alert.Level.MEDIUM));
+                    updateEntryAlert(entry, 1, true, String.format("Device '%s' (ID %s, CANBus %s) was previously disconnected from the CAN bus.", entry.name, entry.canId, entry.canBus.toString()), Alert.Level.MEDIUM);
                 }
             }
             break;
@@ -132,26 +142,26 @@ public class CANUtil implements Mechanism {
         case CANcoder:
             CANcoder cc = (CANcoder) entry.device();
             if (!cc.isConnected() || disconnectSimulated) {
-                updateEntryAlert(entry, 0, true, String.format("Device '%s' (ID %s) is disconnected from the CAN bus. Timestamp: %s", entry.name, entry.canId, Timer.getMonotonicTimestamp()));
+                updateEntryAlert(entry, 0, true, String.format("Device '%s' (ID %s, CANBus %s) is disconnected from the CAN bus. Timestamp: %s", entry.name, entry.canId, entry.canBus.toString(), Timer.getMonotonicTimestamp()));
                 entry.faultList.set(0, true);
                 updateEntryAlert(entry, 1, false, "", Alert.Level.MEDIUM);
             } else {
                 updateEntryAlert(entry, 0, false, "");
                 if (entry.faultList.get(0)) {
-                    updateEntryAlert(entry, 1, true, String.format("Device '%s' (ID %s) was previously disconnected from the CAN bus.", entry.name, entry.canId, Alert.Level.MEDIUM));
+                    updateEntryAlert(entry, 1, true, String.format("Device '%s' (ID %s, CANBus %s) was previously disconnected from the CAN bus.", entry.name, entry.canId, entry.canBus.toString()), Alert.Level.MEDIUM);
                 }
             }
             break;
         case Pigeon:
             Pigeon2 pig = (Pigeon2) entry.device();
             if (!pig.isConnected() || disconnectSimulated) {
-                updateEntryAlert(entry, 0, true, String.format("Device '%s' (ID %s) is disconnected from the CAN bus. Timestamp: %s", entry.name, entry.canId, Timer.getMonotonicTimestamp()));
+                updateEntryAlert(entry, 0, true, String.format("Device '%s' (ID %s, CANBus %s) is disconnected from the CAN bus. Timestamp: %s", entry.name, entry.canId, entry.canBus.toString(), Timer.getMonotonicTimestamp()));
                 entry.faultList.set(0, true);
                 updateEntryAlert(entry, 1, false, "", Alert.Level.MEDIUM);
             } else {
                 updateEntryAlert(entry, 0, false, "");
                 if (entry.faultList.get(0)) {
-                    updateEntryAlert(entry, 1, true, String.format("Device '%s' (ID %s) was previously disconnected from the CAN bus.", entry.name, entry.canId, Alert.Level.MEDIUM));
+                    updateEntryAlert(entry, 1, true, String.format("Device '%s' (ID %s, CANBus %s) was previously disconnected from the CAN bus.", entry.name, entry.canId, entry.canBus.toString()), Alert.Level.MEDIUM);
                 }
             }
             break;
@@ -164,13 +174,13 @@ public class CANUtil implements Mechanism {
         if (entry.type == DeviceType.CANcoder) {
             CANcoder cc = (CANcoder) entry.device();
             if (cc.getFault_BadMagnet(false).getValue() || magnetSimualted) {
-                updateEntryAlert(entry, 2, true, String.format("Device '%s' (ID %s) has reported improper magnet positioning. Timestamp: %s", entry.name, entry.canId, Timer.getMonotonicTimestamp()), Alert.Level.HIGH);
+                updateEntryAlert(entry, 2, true, String.format("Device '%s' (ID %s, CANBus %s) has reported improper magnet positioning. Timestamp: %s", entry.name, entry.canId, entry.canBus.toString(), Timer.getMonotonicTimestamp()), Alert.Level.HIGH);
                 updateEntryAlert(entry, 3, false, "", Alert.Level.MEDIUM);
                 entry.faultList.set(1, true);
             } else {
                 updateEntryAlert(entry, 2, false, "");
                 if (entry.faultList.get(1)) {
-                    updateEntryAlert(entry, 3, true, String.format("Device '%s' (ID %s) has previously reported improper magnet positioning.", entry.name, entry.canId), Alert.Level.MEDIUM);    
+                    updateEntryAlert(entry, 3, true, String.format("Device '%s' (ID %s, CANBus %s) has previously reported improper magnet positioning.", entry.name, entry.canId, entry.canBus.toString()), Alert.Level.MEDIUM);    
                 }
             }
         }

@@ -1,5 +1,9 @@
 package first.robot;
 
+import static org.wpilib.units.Units.Volts;
+
+import org.wpilib.units.measure.Voltage;
+
 public final class Constants {
     public static final class Hardware {
         // Swerve takes up the CAN network up to value 12, thus, all motors must be assigned ID's of 13 or higher.
@@ -111,6 +115,7 @@ public final class Constants {
     public static class Feeder {
         public static final double kControlRatio = 1;
         public static final double kFeedSpeed = 0.8;
+        public static final Voltage kFeedVoltage = Volts.of(10);
     }
     
     public static class DS {

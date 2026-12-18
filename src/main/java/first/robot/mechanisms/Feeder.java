@@ -40,7 +40,7 @@ public class Feeder implements Mechanism {
 
     public Feeder() {
         m_feeder = new TalonFX(Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0));
-        kCANUtil.registerDevice("Feeder", Constants.Hardware.kFeederSPXId, CANUtil.DeviceType.TalonFX, m_feeder);
+        kCANUtil.registerDevice("Feeder", Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0), CANUtil.DeviceType.TalonFX, m_feeder);
     }
 
     public void periodic() {}
@@ -54,14 +54,11 @@ public class Feeder implements Mechanism {
     private void stop() {
         m_feeder.stopMotor();
     }
-    private void feed() {
-        m_feeder.setThrottle(Constants.Feeder.kFeedSpeed);
-    }
 
     public Command feedCommand() {
         return run(coroutine -> {
             while (true) {
-                feed();
+                run(Constants.Feeder.kFeedVoltage);
                 coroutine.yield();
             }
         }).named("Feeder.feedCommand");

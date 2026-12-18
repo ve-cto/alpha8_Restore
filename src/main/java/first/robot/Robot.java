@@ -12,20 +12,24 @@ import org.wpilib.driverstation.RobotState;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.framework.OpModeRobot;
+import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.system.RobotController;
 
 import first.robot.Telemetry;
 
+import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
 import first.robot.generated.TunerConstants;
 import first.robot.mechanisms.CommandSwerveDrivetrain;
 import first.robot.mechanisms.Feeder;
+import first.robot.mechanisms.HoodedShooter;
 import first.robot.mechanisms.Led;
 import first.robot.mechanisms.Stopper;
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
-import first.robot.mechanisms.Shooter;
+import first.robot.mechanisms.SimpleFlywheel;
 
 import static org.wpilib.units.Units.*;
 
@@ -35,7 +39,8 @@ public class Robot extends OpModeRobot {
 	public Stopper m_stopper = new Stopper();
 	public CommandSwerveDrivetrain m_drivetrain = TunerConstants.createDrivetrain();
 	public Led m_led = new Led();
-	public Shooter m_shooter = new Shooter();
+	public SimpleFlywheel m_flywheel = new SimpleFlywheel();
+	public HoodedShooter m_hood = new HoodedShooter();
 	private BetterAlerts bAlerts = BetterAlerts.getInstance();
 
 	private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
@@ -64,6 +69,11 @@ public class Robot extends OpModeRobot {
 		);
 
 		m_drivetrain.registerTelemetry(logger::telemeterize);
+
+		m_flywheel.addDevice("ShooterL", Constants.Hardware.kShooterLId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1);
+		m_flywheel.addDevice("ShooterR", Constants.Hardware.kShooterRId, new CANBus(CANPort.CAN_S0), InvertedValue.CounterClockwise_Positive, 1);
+		m_flywheel.setGains(0, 2, 0, 0, 0, 0);
+		m_flywheel.setGains(1, 2, 0, 0, 0, 0);
 	}
 
 	@Override
@@ -73,7 +83,15 @@ public class Robot extends OpModeRobot {
 		m_feeder.periodic();
 		m_stopper.periodic();
 		m_led.periodic();
-		m_shooter.periodic();
+		// m_shooter.periodic();
+		m_flywheel.periodic();
+		m_hood.periodic();
 		// Epilogue.update(this);
+	}
+
+	@Override
+	public void simulationPeriodic() {
+		m_flywheel.simulationPeriodic();
+		m_hood.simulationPeriodic();
 	}
 }

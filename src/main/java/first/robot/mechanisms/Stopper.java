@@ -47,7 +47,7 @@ public class Stopper implements Mechanism {
 
     public Stopper() {
         m_stopper = new TalonFX(Constants.Hardware.kStopperId, new CANBus(CANPort.CAN_S0));
-        kCANUtil.registerDevice("Stopper", Constants.Hardware.kStopperId, CANUtil.DeviceType.TalonFX, m_stopper);
+        kCANUtil.registerDevice("Stopper", Constants.Hardware.kStopperId, new CANBus(CANPort.CAN_S0), CANUtil.DeviceType.TalonFX, m_stopper);
         s_encoder.setRateWindow(50);
     }
 

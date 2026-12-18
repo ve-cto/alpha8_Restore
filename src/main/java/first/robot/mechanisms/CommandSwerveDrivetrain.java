@@ -5,6 +5,7 @@ import static org.wpilib.units.Units.*;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.Utils;
 import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
@@ -29,6 +30,7 @@ import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.framework.RobotBase;
+import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -271,26 +273,27 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
     
     private void registerDevices() {
         try {
-            kCANUtil.registerDevice("Swerve_FrontLeftDriveMotor",  this.getModule(0).getDriveMotor().getDeviceID(),  CANUtil.DeviceType.TalonFX, this.getModule(0).getDriveMotor());
-            kCANUtil.registerDevice("Swerve_FrontLeftSteerMotor",  this.getModule(0).getSteerMotor().getDeviceID(),  CANUtil.DeviceType.TalonFX, this.getModule(0).getSteerMotor());
-            kCANUtil.registerDevice("Swerve_FrontLeftEncoder",      this.getModule(0).getEncoder().getDeviceID(),     CANUtil.DeviceType.CANcoder, this.getModule(0).getEncoder());
+            // Front Left
+            kCANUtil.registerDevice("Swerve_FrontLeftDriveMotor",  this.getModule(0).getDriveMotor().getDeviceID(), this.getModule(0).getDriveMotor().getNetwork(),  CANUtil.DeviceType.TalonFX, this.getModule(0).getDriveMotor());
+            kCANUtil.registerDevice("Swerve_FrontLeftSteerMotor",  this.getModule(0).getSteerMotor().getDeviceID(), this.getModule(0).getSteerMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(0).getSteerMotor());
+            kCANUtil.registerDevice("Swerve_FrontLeftEncoder",      this.getModule(0).getEncoder().getDeviceID(), this.getModule(0).getEncoder().getNetwork(), CANUtil.DeviceType.CANcoder, this.getModule(0).getEncoder());
             
             // Front Right
-            kCANUtil.registerDevice("Swerve_FrontRightDriveMotor", this.getModule(1).getDriveMotor().getDeviceID(), CANUtil.DeviceType.TalonFX, this.getModule(1).getDriveMotor());
-            kCANUtil.registerDevice("Swerve_FrontRightSteerMotor", this.getModule(1).getSteerMotor().getDeviceID(), CANUtil.DeviceType.TalonFX, this.getModule(1).getSteerMotor());
-            kCANUtil.registerDevice("Swerve_FrontRightEncoder",     this.getModule(1).getEncoder().getDeviceID(),     CANUtil.DeviceType.CANcoder, this.getModule(1).getEncoder());
+            kCANUtil.registerDevice("Swerve_FrontRightDriveMotor", this.getModule(1).getDriveMotor().getDeviceID(), this.getModule(1).getDriveMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(1).getDriveMotor());
+            kCANUtil.registerDevice("Swerve_FrontRightSteerMotor", this.getModule(1).getSteerMotor().getDeviceID(), this.getModule(1).getSteerMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(1).getSteerMotor());
+            kCANUtil.registerDevice("Swerve_FrontRightEncoder",     this.getModule(1).getEncoder().getDeviceID(), this.getModule(1).getEncoder().getNetwork(), CANUtil.DeviceType.CANcoder, this.getModule(1).getEncoder());
             
             // Back Left
-            kCANUtil.registerDevice("Swerve_BackLeftDriveMotor",  this.getModule(2).getDriveMotor().getDeviceID(),  CANUtil.DeviceType.TalonFX, this.getModule(2).getDriveMotor());
-            kCANUtil.registerDevice("Swerve_BackLeftSteerMotor",  this.getModule(2).getSteerMotor().getDeviceID(),  CANUtil.DeviceType.TalonFX, this.getModule(2).getSteerMotor());
-            kCANUtil.registerDevice("Swerve_BackLeftEncoder",      this.getModule(2).getEncoder().getDeviceID(),     CANUtil.DeviceType.CANcoder, this.getModule(2).getEncoder());
+            kCANUtil.registerDevice("Swerve_BackLeftDriveMotor",  this.getModule(2).getDriveMotor().getDeviceID(), this.getModule(2).getDriveMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(2).getDriveMotor());
+            kCANUtil.registerDevice("Swerve_BackLeftSteerMotor",  this.getModule(2).getSteerMotor().getDeviceID(), this.getModule(2).getSteerMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(2).getSteerMotor());
+            kCANUtil.registerDevice("Swerve_BackLeftEncoder",      this.getModule(2).getEncoder().getDeviceID(), this.getModule(2).getEncoder().getNetwork(), CANUtil.DeviceType.CANcoder, this.getModule(2).getEncoder());
             
             // Back Right
-            kCANUtil.registerDevice("Swerve_BackRightDriveMotor", this.getModule(3).getDriveMotor().getDeviceID(), CANUtil.DeviceType.TalonFX, this.getModule(3).getDriveMotor());
-            kCANUtil.registerDevice("Swerve_BackRightSteerMotor", this.getModule(3).getSteerMotor().getDeviceID(), CANUtil.DeviceType.TalonFX, this.getModule(3).getSteerMotor());
-            kCANUtil.registerDevice("Swerve_BackRightEncoder",     this.getModule(3).getEncoder().getDeviceID(),     CANUtil.DeviceType.CANcoder, this.getModule(3).getEncoder());
+            kCANUtil.registerDevice("Swerve_BackRightDriveMotor", this.getModule(3).getDriveMotor().getDeviceID(), this.getModule(3).getDriveMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(3).getDriveMotor());
+            kCANUtil.registerDevice("Swerve_BackRightSteerMotor", this.getModule(3).getSteerMotor().getDeviceID(), this.getModule(3).getSteerMotor().getNetwork(), CANUtil.DeviceType.TalonFX, this.getModule(3).getSteerMotor());
+            kCANUtil.registerDevice("Swerve_BackRightEncoder",     this.getModule(3).getEncoder().getDeviceID(), this.getModule(3).getEncoder().getNetwork(), CANUtil.DeviceType.CANcoder, this.getModule(3).getEncoder());
             
-            kCANUtil.registerDevice("Swerve_Pigeon", this.getPigeon2().getDeviceID(), CANUtil.DeviceType.Pigeon, this.getPigeon2());
+            kCANUtil.registerDevice("Swerve_Pigeon", this.getPigeon2().getDeviceID(), this.getPigeon2().getNetwork(), CANUtil.DeviceType.Pigeon, this.getPigeon2());
             
         } catch (Exception ex) {
             System.out.print("Failed to register swerve devices to CANUtil: " + ex.getStackTrace());
@@ -334,7 +337,10 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
     */
     public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
         return run(coroutine -> {
-            this.setControl(requestSupplier.get());
+            while (true) {
+                this.setControl(requestSupplier.get());
+                coroutine.yield();
+            }
         }).named("CommandSwerveDrivetrain.applyRequest");
     }
     
@@ -623,4 +629,4 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
             .withTargetDirection(angleDegrees)
         );
     }
-}  
+}
