@@ -1,6 +1,8 @@
 package first.robot.opmode;
 
+import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
+import org.wpilib.driverstation.GenericHID.RumbleType;
 import org.wpilib.opmode.PeriodicOpMode;
 
 import first.robot.Constants;

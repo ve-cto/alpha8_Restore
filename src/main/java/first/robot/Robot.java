@@ -18,11 +18,16 @@ import first.robot.mechanisms.SimpleFlywheel;
 import first.robot.mechanisms.Stopper;
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
+import first.robot.util.OverridePanel;
 
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.Trigger;
+import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.command3.button.RobotModeTriggers;
+import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.GenericHID.RumbleType;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.framework.OpModeRobot;
@@ -40,6 +45,7 @@ public class Robot extends OpModeRobot {
 	public SimpleFlywheel m_flywheel = new SimpleFlywheel();
 	public HoodedShooter m_hood = new HoodedShooter();
 	private BetterAlerts bAlerts = BetterAlerts.getInstance();
+	public OverridePanel overridePanel = OverridePanel.getInstance();
 
 	private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
 	private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
@@ -55,22 +61,35 @@ public class Robot extends OpModeRobot {
 
 	public Robot() {
 		m_led.setDefaultCommand(m_led.handleDefault());
-
 		t_dsattached.onTrue(m_led.flasher.startFlashing(Constants.Led.StatusList.DSCONNECTED, 1, 0.75));
         t_dsattached.onFalse(m_led.flasher.startFlashing(Constants.Led.StatusList.DSDISCONNECTED, 1, 0.75));
-
 		t_estopped.onTrue(m_led.estop());
+
+		t_dsattached.whileFalse(
+			overridePanel.report(0, 2)	
+		);
+		RobotModeTriggers.disabled().and(t_estopped.negate()).whileTrue(
+			overridePanel.report(2, 2)
+		);
+		t_estopped.whileTrue(
+			overridePanel.report(1, 1)
+		);
+		RobotModeTriggers.autonomous().and(t_enabled).whileTrue(
+			overridePanel.report(3, 0)
+		);
+		RobotModeTriggers.teleop().and(t_enabled).whileTrue(
+			overridePanel.report(4, 0)
+		);
 
 		RobotModeTriggers.disabled().whileTrue(
 			m_drivetrain.applyRequest(() -> swerveIdle)  
 		);
-
+		
 		m_drivetrain.registerTelemetry(logger::telemeterize);
 
 		m_flywheel.addDevice("ShooterL", Constants.Hardware.kShooterLId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1);
 		m_flywheel.addDevice("ShooterR", Constants.Hardware.kShooterRId, new CANBus(CANPort.CAN_S0), InvertedValue.CounterClockwise_Positive, 1);
-		m_flywheel.setGains(0, 2, 0, 0, 0, 0);
-		m_flywheel.setGains(1, 2, 0, 0, 0, 0);
+		m_flywheel.setGains(2, 0, 0, 0, 0);
 	}
 
 	@Override
