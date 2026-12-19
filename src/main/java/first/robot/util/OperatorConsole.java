@@ -9,7 +9,7 @@ import org.wpilib.driverstation.GenericHID.RumbleType;
 
 import first.robot.Constants;
 
-public class OverridePanel implements Mechanism {
+public class OperatorConsole implements Mechanism {
     @Override
     public boolean controllableDuringDisabled() {
         return true;
@@ -18,10 +18,10 @@ public class OverridePanel implements Mechanism {
     
     public CommandXboxController controller = new CommandXboxController(Constants.Controller.kOperatorControllerPort);
     
-    public OverridePanel() {}
+    public OperatorConsole() {}
 
-    public static final OverridePanel instance = new OverridePanel();
-    public static OverridePanel getInstance() {
+    public static final OperatorConsole instance = new OperatorConsole();
+    public static OperatorConsole getInstance() {
         return instance;
     }
 

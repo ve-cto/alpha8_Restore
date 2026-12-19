@@ -18,7 +18,7 @@ import first.robot.mechanisms.SimpleFlywheel;
 import first.robot.mechanisms.Stopper;
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
-import first.robot.util.OverridePanel;
+import first.robot.util.OperatorConsole;
 
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
@@ -45,7 +45,7 @@ public class Robot extends OpModeRobot {
 	public SimpleFlywheel m_flywheel = new SimpleFlywheel();
 	public HoodedShooter m_hood = new HoodedShooter();
 	private BetterAlerts bAlerts = BetterAlerts.getInstance();
-	public OverridePanel overridePanel = OverridePanel.getInstance();
+	public OperatorConsole operatorConsole = OperatorConsole.getInstance();
 
 	private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
 	private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
@@ -66,19 +66,19 @@ public class Robot extends OpModeRobot {
 		t_estopped.onTrue(m_led.estop());
 
 		t_dsattached.whileFalse(
-			overridePanel.report(0, 2)	
+			operatorConsole.report(0, 2)	
 		);
 		RobotModeTriggers.disabled().and(t_estopped.negate()).whileTrue(
-			overridePanel.report(2, 2)
+			operatorConsole.report(2, 2)
 		);
 		t_estopped.whileTrue(
-			overridePanel.report(1, 1)
+			operatorConsole.report(1, 1)
 		);
 		RobotModeTriggers.autonomous().and(t_enabled).whileTrue(
-			overridePanel.report(3, 0)
+			operatorConsole.report(3, 0)
 		);
 		RobotModeTriggers.teleop().and(t_enabled).whileTrue(
-			overridePanel.report(4, 0)
+			operatorConsole.report(4, 0)
 		);
 
 		RobotModeTriggers.disabled().whileTrue(
