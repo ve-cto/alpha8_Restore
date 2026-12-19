@@ -102,6 +102,7 @@ public class Robot extends OpModeRobot {
 		// m_shooter.periodic();
 		m_flywheel.periodic();
 		m_hood.periodic();
+		operatorConsole.periodic();
 		// Epilogue.update(this);
 	}
 

@@ -60,6 +60,9 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
         robot.m_hood.setDefaultCommand(robot.m_hood.home(Seconds.of(3)));
         primaryJoystick.b()
             .whileTrue(robot.m_hood.gotoMechanismAngle(() -> Degrees.of(primaryJoystick.getRightTrigger()).times(100)));
+
+        robot.operatorConsole.switch1()
+            .whileTrue(robot.m_flywheel.setMechanismVelocity(() -> RotationsPerSecond.of(5)));
     }
 
     @Override

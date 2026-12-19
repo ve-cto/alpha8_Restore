@@ -74,9 +74,9 @@ DEFINE_GRADIENT_PALETTE(pEstop) {
 CRGBPalette16 currentPalette = pDisconnected;
 
 //  _| 26 | 27 | 28 |
-// 6 | E  | 1  | 2  |
-// 7 | 3  | 4  | 5  |
-// 8 | 6  | 7  | 8  |
+// 6 | E  | 1S | 2X |
+// 7 | 3O | 4T | 5L1|
+// 8 | 6R1| 7L3| 8R3|
 // where 6, 7 and 8 are inputs and 26, 27 and 28 are outputs
 
 const u_int rowPins[] = {26, 27, 28};
@@ -213,19 +213,89 @@ uint16_t get_report_cb(uint8_t report_id, hid_report_type_t report_type, uint8_t
   return 0;
 }
 
-// callback
+
+volatile b1Pressed;
+volatile b2Pressed;
+volatile b3Pressed;
+volatile b4Pressed;
+volatile b5Pressed;
+volatile b6Pressed;
+volatile b7Pressed;
+volatile b8Pressed;
+// volatile b9Pressed;
+
 void buttonPressed(uint row, uint col) {
-  if (row == 0 && col == 0) {
-    // estop button!!
-    isEstopPressed = true;
-    isEstopPressedRecent = true;
+  if (row == 0) {
+    if (col == 0) {
+      // estop button!!
+      isEstopPressed = true;
+      isEstopPressedRecent = true;
+    }
+    if (col == 1) {
+      b1Pressed = true;
+    }
+    if (col == 2) {
+      b2Pressed = true;
+    }
+  }
+  if (row == 1) {
+    if (col == 0) {
+      b3Pressed = true;
+    }
+    if (col == 1) {
+      b4Pressed = true;
+    }
+    if (col == 2) {
+      b5Pressed = true;
+    }
+  }
+  if (row == 2) {
+    if (col == 0) {
+      b6Pressed = true;
+    }
+    if (col == 1) {
+      b7Pressed = true;
+    }
+    if (col == 2) {
+      b8Pressed = true;
+    }
   }
 }
 // callback
 void buttonReleased(uint row, uint col) {
-  if (row == 0 && col == 0) {
-    // estop button!!
-    isEstopPressed = false;
+  if (row == 0) {
+    if (col == 0) {
+      // estop button!!
+      isEstopPressed = false;
+    }
+    if (col == 1) {
+      b1Pressed = false;
+    }
+    if (col == 2) {
+      b2Pressed = false;
+    }
+  }
+  if (row == 1) {
+    if (col == 0) {
+      b3Pressed = false;
+    }
+    if (col == 1) {
+      b4Pressed = false;
+    }
+    if (col == 2) {
+      b5Pressed = false;
+    }
+  }
+  if (row == 2) {
+    if (col == 0) {
+      b6Pressed = false;
+    }
+    if (col == 1) {
+      b7Pressed = false;
+    }
+    if (col == 2) {
+      b8Pressed = false;
+    }
   }
 }
 
@@ -333,10 +403,26 @@ void loop() {
     // "full" battery
     ds4_report.padding[20] = 0x1B;
 
+    // uint8_t buttons1;    // Packet Byte 5: D-Pad (4 bits) + Square, Cross, Circle, Triangle (4 bits)
+    // uint8_t buttons2;    // Packet Byte 6: L1, R1, L2, R2, Share, Options, L3, R3 (8 bits)
+    // uint8_t buttons3;    // Packet Byte 7: PS (1 bit) + Touchpad (1 bit) + 6-bit Counter (6 bits)
 
-    // TODO: buttons & switches
-    // if (digitalRead(PIN_BTN_CROSS) == LOW)  ds4_report.buttons1 |= (1 << 5);
+    //  _| 26 | 27 | 28 |
+    // 6 | E  | 1S | 2X |
+    // 7 | 3O | 4T | 5L1|
+    // 8 | 6R1| 7L3| 8R3|
 
+    // TODO: verify
+    if (b1Pressed) ds4_report.buttons1 |= (1 << 5); // square
+    if (b2Pressed) ds4_report.buttons1 |= (1 << 6); // cross
+    if (b3Pressed) ds4_report.buttons1 |= (1 << 7); // circle
+    if (b4Pressed) ds4_report.buttons1 |= (1 << 8); // triangle
+    
+    if (b5Pressed) ds4_report.buttons2 |= (1 << 1); // L1
+    if (b6Pressed) ds4_report.buttons2 |= (1 << 2); // R1
+    if (b7Pressed) ds4_report.buttons2 |= (1 << 7); // L3
+    if (b8Pressed) ds4_report.buttons2 |= (1 << 8); // R3
+    
     // if the triggers are set to some value, we also need to set the triggers' digital bit high
     if (ds4_report.l2_trigger > 0) ds4_report.buttons2 |= (1 << 2); // l2 digital bit
     if (ds4_report.r2_trigger > 0) ds4_report.buttons2 |= (1 << 3); // r2 digital bit
