@@ -26,7 +26,7 @@
 #include <FastLED.h>
 #include <SwitchMatrix.h> // SwitchMatrixLib (my libary!)
 
-#define LED_PIN D7
+#define LED_PIN D10
 #define LED_NUM 24
 #define LED_TYPE WS2812B
 #define LED_CORDER GRB
@@ -43,7 +43,6 @@ DEFINE_GRADIENT_PALETTE(pDisabled) {
     0, 255, 0,   0,   // red
     43, 255, 69,   0,   // orange-red
     86, 0, 0, 0,   // black
-    129, 0, 255, 0,   // lime
     171, 0, 0, 0,   // black
     213, 255, 69,   0,   // orange-red
     255, 255, 0, 0,   // red
@@ -80,7 +79,7 @@ CRGBPalette16 currentPalette = pDisconnected;
 // where 6, 7 and 8 are inputs and 26, 27 and 28 are outputs
 
 const u_int rowPins[] = {26, 27, 28};
-const u_int colPins[] = {6, 7, 8};
+const u_int colPins[] = {6, 7, 0};
 const boolean isRowsInputs = true;
 const boolean isUsingInternalPullups = true;
 
@@ -214,14 +213,14 @@ uint16_t get_report_cb(uint8_t report_id, hid_report_type_t report_type, uint8_t
 }
 
 
-volatile b1Pressed;
-volatile b2Pressed;
-volatile b3Pressed;
-volatile b4Pressed;
-volatile b5Pressed;
-volatile b6Pressed;
-volatile b7Pressed;
-volatile b8Pressed;
+volatile bool b1Pressed;
+volatile bool b2Pressed;
+volatile bool b3Pressed;
+volatile bool b4Pressed;
+volatile bool b5Pressed;
+volatile bool b6Pressed;
+volatile bool b7Pressed;
+volatile bool b8Pressed;
 // volatile b9Pressed;
 
 void buttonPressed(uint row, uint col) {
@@ -413,15 +412,15 @@ void loop() {
     // 8 | 6R1| 7L3| 8R3|
 
     // TODO: verify
-    if (b1Pressed) ds4_report.buttons1 |= (1 << 5); // square
-    if (b2Pressed) ds4_report.buttons1 |= (1 << 6); // cross
-    if (b3Pressed) ds4_report.buttons1 |= (1 << 7); // circle
-    if (b4Pressed) ds4_report.buttons1 |= (1 << 8); // triangle
+    if (b1Pressed) ds4_report.buttons1 |= (1 << 4); // square
+    if (b2Pressed) ds4_report.buttons1 |= (1 << 5); // cross
+    if (b3Pressed) ds4_report.buttons1 |= (1 << 6); // circle
+    if (b4Pressed) ds4_report.buttons1 |= (1 << 7); // triangle
     
-    if (b5Pressed) ds4_report.buttons2 |= (1 << 1); // L1
-    if (b6Pressed) ds4_report.buttons2 |= (1 << 2); // R1
-    if (b7Pressed) ds4_report.buttons2 |= (1 << 7); // L3
-    if (b8Pressed) ds4_report.buttons2 |= (1 << 8); // R3
+    if (b5Pressed) ds4_report.buttons2 |= (1 << 0); // L1
+    if (b6Pressed) ds4_report.buttons2 |= (1 << 1); // R1
+    if (b7Pressed) ds4_report.buttons2 |= (1 << 6); // L3
+    if (b8Pressed) ds4_report.buttons2 |= (1 << 7); // R3
     
     // if the triggers are set to some value, we also need to set the triggers' digital bit high
     if (ds4_report.l2_trigger > 0) ds4_report.buttons2 |= (1 << 2); // l2 digital bit

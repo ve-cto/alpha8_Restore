@@ -13,12 +13,14 @@ import org.wpilib.units.measure.AngularVelocity;
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import first.robot.generated.TunerConstants;
+import first.robot.util.BetterAlerts;
 
 import static org.wpilib.units.Units.*;
 
 @Teleop
 public class DefaultTeleopOpMode extends PeriodicOpMode {
     private final Robot robot;
+    private BetterAlerts bAlerts = BetterAlerts.getInstance();
     private CommandXboxController primaryJoystick = new CommandXboxController(Constants.Controller.kDriverControllerPort);
 
     private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
