@@ -76,14 +76,15 @@ CRGBPalette16 currentPalette = pDisconnected;
 //  _| 26 | 27 | 28 |
 // 6 | E  | 1  | 2  |
 // 7 | 3  | 4  | 5  |
-// where 6 and 7 are input and 26, 27 and 28 are outputs
+// 8 | 6  | 7  | 8  |
+// where 6, 7 and 8 are inputs and 26, 27 and 28 are outputs
 
 const u_int rowPins[] = {26, 27, 28};
-const u_int colPins[] = {6, 7};
-const boolean isRowsInputs = false;
+const u_int colPins[] = {6, 7, 8};
+const boolean isRowsInputs = true;
 const boolean isUsingInternalPullups = true;
 
-SwitchMatrix buttonMatrix(rowPins, colPins, 4, 4, isRowsInputs, isUsingInternalPullups);
+SwitchMatrix buttonMatrix(rowPins, colPins, 3, 3, isRowsInputs, isUsingInternalPullups);
 
 // Keyboard HID report
 uint8_t const desc_hid_kbd_report[] = {
