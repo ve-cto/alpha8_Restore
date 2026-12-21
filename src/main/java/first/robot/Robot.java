@@ -11,11 +11,12 @@ import com.ctre.phoenix6.swerve.SwerveRequest;
 import first.robot.Telemetry;
 import first.robot.generated.TunerConstants;
 import first.robot.mechanisms.CommandSwerveDrivetrain;
+import first.robot.mechanisms.Elevator;
 import first.robot.mechanisms.Feeder;
 import first.robot.mechanisms.HoodedShooter;
 import first.robot.mechanisms.Intake;
 import first.robot.mechanisms.Led;
-import first.robot.mechanisms.SimpleFlywheel;
+import first.robot.mechanisms.Shooter;
 import first.robot.mechanisms.Stopper;
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
@@ -48,11 +49,13 @@ public class Robot extends OpModeRobot {
 	public Stopper m_stopper = new Stopper();
 	public CommandSwerveDrivetrain m_drivetrain = TunerConstants.createDrivetrain();
 	public Led m_led = new Led();
-	public SimpleFlywheel m_flywheel = new SimpleFlywheel();
+	// public SimpleFlywheel m_flywheel = new SimpleFlywheel();
+	public Shooter m_shooter = new Shooter();
 	public HoodedShooter m_hood = new HoodedShooter();
 	public OperatorConsole operatorConsole = OperatorConsole.getInstance();
 	public Intake m_intake = new Intake();
 	public FieldMap fieldMap = new FieldMap();
+	public Elevator m_elevator = new Elevator();
 
 	private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
 	private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
@@ -94,9 +97,10 @@ public class Robot extends OpModeRobot {
 		
 		m_drivetrain.registerTelemetry(logger::telemeterize);
 
-		m_flywheel.addDevice("ShooterL", Constants.Hardware.kShooterLId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1);
-		m_flywheel.addDevice("ShooterR", Constants.Hardware.kShooterRId, new CANBus(CANPort.CAN_S0), InvertedValue.CounterClockwise_Positive, 1);
-		m_flywheel.setGains(2, 0, 0, 0, 0);
+		// m_flywheel.addDevice("ShooterL", Constants.Hardware.kShooterLId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1);
+		// m_flywheel.addDevice("ShooterR", Constants.Hardware.kShooterRId, new CANBus(CANPort.CAN_S0), InvertedValue.CounterClockwise_Positive, 1);
+		// m_flywheel.setGains(2, 0, 0, 0, 0);
+		m_shooter.setGains(2, 0, 0, 0, 0);
 	}
 
 	@Override
@@ -107,16 +111,23 @@ public class Robot extends OpModeRobot {
 		m_stopper.periodic();
 		m_led.periodic();
 		// m_shooter.periodic();
-		m_flywheel.periodic();
+		// m_flywheel.periodic();
+		m_shooter.periodic();
 		m_hood.periodic();
 		operatorConsole.periodic();
 		m_intake.periodic();
+		m_shooter.periodic();
 		// Epilogue.update(this);
+		m_elevator.periodic();
 	}
 
 	@Override
 	public void simulationPeriodic() {
-		m_flywheel.simulationPeriodic();
+		// m_flywheel.simulationPeriodic();
+		m_shooter.simulationPeriodic();
 		m_hood.simulationPeriodic();
+		m_feeder.simulationPeriodic();
+		m_intake.simulationPeriodic();
+		m_elevator.simulationPeriodic();
 	}
 }

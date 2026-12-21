@@ -22,66 +22,46 @@
 
 package first.robot.mechanisms;
 
-import static org.wpilib.units.Units.Rotations;
-import static org.wpilib.units.Units.RotationsPerSecond;
-import static org.wpilib.units.Units.Volts;
-
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
-import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.telemetry.Telemetry;
-import org.wpilib.units.measure.Voltage;
 
+import org.wpilib.hardware.bus.CANPort;
+
+import org.wpilib.telemetry.Telemetry;
 import com.ctre.phoenix6.CANBus;
-import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.InvertedValue;
 
 import first.robot.Constants;
-import first.robot.util.CANUtil;
+import first.robot.mechanisms.templates.MechanismFlywheelTemplate;
 
-public class Feeder implements Mechanism {
-    private final CANUtil kCANUtil = CANUtil.getInstance();
-    
-    private final TalonFX m_feeder;
-
-    private boolean feeding = false;
+public class Feeder extends MechanismFlywheelTemplate {        
+    private boolean isFeeding = false;
 
     public Feeder() {
-        m_feeder = new TalonFX(Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0));
-        kCANUtil.registerDevice("Feeder", Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0), CANUtil.DeviceType.TalonFX, m_feeder);
+        super("Feeder");
+        addDevice("Feeder", Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1, 0.001);    
     }
 
     public void periodic() {
-        Telemetry.log("Feeder/feeding", feeding);
-        Telemetry.log("Feeder/motorVelocity", m_feeder.getVelocity().getValue().in(RotationsPerSecond));
-        Telemetry.log("Feeder/motorPosition", m_feeder.getPosition().getValue().in(Rotations));
-        Telemetry.log("Feeder/motorVoltage", m_feeder.getMotorVoltage().getValue().in(Volts));
-    }
-
-    private void run(double speed) {
-        m_feeder.setThrottle(speed);
-    }
-    private void run(Voltage volt) {
-        m_feeder.setVoltage(volt);
-    }
-    private void stopMotor() {
-        m_feeder.stopMotor();
+        telemetrize();
+        Telemetry.log("Feeder/isFeeding", isFeeding);
     }
 
     public Command feedCommand() {
         return run(coroutine -> {
-            feeding = true;
+            isFeeding = true;
             while (true) {
-                run(Constants.Feeder.kFeedVoltage);
+                setAllVoltage(Constants.Feeder.kFeedVoltage);
                 coroutine.yield();
             }
-        }).whenExited(() -> feeding = false).named("Feeder.feedCommand");
+        }).whenExited(() -> {isFeeding = false; stopMotors();}).named("Feeder.feedCommand");
     }
 
     public Command stop() {
         return run(coroutine -> {
-            feeding = false;
+            isFeeding = false;
             while (true) {
-                stopMotor();
+                stopMotors();
                 coroutine.yield();
             }
         }).named("Feeder.stop");

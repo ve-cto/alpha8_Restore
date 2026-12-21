@@ -34,7 +34,7 @@ public class ShootAtTarget implements Command {
 
     @Override
     public Set<Mechanism> requirements() {
-        return Set.of(robot.m_flywheel, robot.m_stopper, robot.m_feeder, robot.m_hood, robot.m_intake, robot.m_drivetrain);
+        return Set.of(robot.m_shooter, robot.m_stopper, robot.m_feeder, robot.m_hood, robot.m_intake, robot.m_drivetrain);
     }
 
     @Override
@@ -47,13 +47,13 @@ public class ShootAtTarget implements Command {
         solution = trajectoryCalculator.getHoodShooter(robot.m_drivetrain.getStateCopy(), target.get());
 
         coroutine.fork(
-            robot.m_flywheel.setMechanismVelocity(() -> solution.shooterSpeed()),
+            robot.m_shooter.setMechanismVelocity(() -> solution.shooterSpeed()),
             robot.m_hood.gotoMechanismAngle(() -> solution.hoodAngle()),
             robot.m_drivetrain.pointToTranslation2d(() -> solution.virtualTarget(), velX, velY),
-            robot.m_intake.runVoltage(() -> Volts.of(8))
+            robot.m_intake.setAllVoltage(() -> Volts.of(8))
         );
 
-        Trigger ready = robot.m_flywheel.isAtSetpoint(RotationsPerSecond.of(3))
+        Trigger ready = robot.m_shooter.isAtSetpoint(RotationsPerSecond.of(3))
             .and(robot.m_hood.isAtSetpoint(Degrees.of(5)));
 
         ready.whileTrue(robot.m_stopper.retract())

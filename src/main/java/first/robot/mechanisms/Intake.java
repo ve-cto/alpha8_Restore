@@ -25,8 +25,10 @@ package first.robot.mechanisms;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.CoastOut;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.InvertedValue;
 
 import first.robot.Constants;
+import first.robot.mechanisms.templates.MechanismFlywheelTemplate;
 import first.robot.util.CANUtil;
 
 import java.util.function.DoubleSupplier;
@@ -42,62 +44,37 @@ import static org.wpilib.units.Units.RotationsPerSecond;
 import static org.wpilib.units.Units.Volts;
 import org.wpilib.telemetry.Telemetry;
 
-public class Intake implements Mechanism {
-    private CANUtil kCANUtil = CANUtil.getInstance(); 
+public class Intake extends MechanismFlywheelTemplate {
     private CANBus canbus = new CANBus(CANPort.CAN_S0);
-    private TalonFX m_intake = new TalonFX(Constants.Hardware.kIntakeId, new CANBus(CANPort.CAN_S0));
     private boolean running = false;
 
     public Intake() {
-        kCANUtil.registerDevice("Feeder", Constants.Hardware.kIntakeId, canbus, CANUtil.DeviceType.TalonFX, m_intake);
+        super("Intake");
+        addDevice("Intake", Constants.Hardware.kIntakeId, canbus, InvertedValue.Clockwise_Positive, 1, 0.001);
     }
 
     public void periodic() {
+        telemetrize();
         Telemetry.log("Intake/running", running);
-        Telemetry.log("Intake/motorVelocity", m_intake.getVelocity().getValue().in(RotationsPerSecond));
-        Telemetry.log("Intake/motorPosition", m_intake.getPosition().getValue().in(Rotations));
-        Telemetry.log("Intake/motorVoltage", m_intake.getMotorVoltage().getValue().in(Volts));
     }
 
-    private void run(double percentage) {
-        m_intake.setThrottle(percentage);
-    }
+    // public Command stop() {
+    //     return run(coroutine -> {
+    //         running = false;
+    //         while (true) {
+    //             stopMotors();
+    //             coroutine.yield();
+    //         }
+    //     }).named("Intake.stop");
+    // }
 
-    private void run(Voltage volt) {
-        m_intake.setVoltage(volt);
-    }
-
-    public void coast() {
-        m_intake.setControl(new CoastOut());
-    }
-
-    public Command stop() {
-        return run(coroutine -> {
-            running = false;
-            while (true) {
-                coast();
-                coroutine.yield();
-            }
-        }).named("Intake.stop");
-    }
-    
-    public Command runPercentage(DoubleSupplier percentage) {
-        return run(coroutine -> {
-            running = true;
-            while (true) {
-                run(percentage.getAsDouble());
-                coroutine.yield();
-            }
-        }).named("Intake.runPercentage");
-    }
-
-    public Command runVoltage(Supplier<Voltage> volt) {
-        return run(coroutine -> {
-            running = true;
-            while (true) {
-                run(volt.get());
-                coroutine.yield();
-            }
-        }).whenExited(() -> running = false).named("Intake.runVoltage");
-    }
+    // public Command runVoltage(Supplier<Voltage> volt) {
+    //     return run(coroutine -> {
+    //         running = true;
+    //         while (true) {
+    //             run(volt.get());
+    //             coroutine.yield();
+    //         }
+    //     }).whenExited(() -> running = false).named("Intake.runVoltage");
+    // }
 }

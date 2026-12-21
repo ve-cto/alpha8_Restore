@@ -44,7 +44,7 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
                 .withRotationalRate(-primaryJoystick.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
         ));
 
-        robot.m_flywheel.setDefaultCommand(robot.m_flywheel.stop());
+        robot.m_shooter.setDefaultCommand(robot.m_shooter.stop());
         robot.m_hood.setDefaultCommand(robot.m_hood.home(Seconds.of(3)));
         robot.m_intake.setDefaultCommand(robot.m_intake.stop());
         robot.m_stopper.setDefaultCommand(robot.m_stopper.extend());
@@ -55,6 +55,14 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
             () -> robot.fieldMap.getHubPose().getTranslation(),
             () -> -primaryJoystick.getLeftY() * MaxSpeed,
             () -> -primaryJoystick.getLeftX() * MaxSpeed
+        );
+
+        robot.m_elevator.setDefaultCommand(robot.m_elevator.staticBrake());
+        primaryJoystick.b().whileTrue(
+            robot.m_elevator.goToHeight(Meters.of(1))
+        );
+        primaryJoystick.x().whileTrue(
+            robot.m_elevator.home()  
         );
 
         primaryJoystick.a().whileTrue(shootAtTarget);

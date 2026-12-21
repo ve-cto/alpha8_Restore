@@ -16,11 +16,12 @@ public final class Constants {
         public static final int kHoodId = 22;
         public static final int kStopperId = 31;
         
+        public static final int kElevatorLId = 32;
+        public static final int kElevatorRId = 33;
+
         public static final int kHoodEndstopId = 1; 
-        
-        // rev through bore encoder
-        public static final int kArmEncoderAChannel = 9; // blue wire
-        public static final int kArmEncoderBChannel = 10; // yellow(?) wire
+
+        public static final int kElevatorEndstopId = 2; 
 
         // rev through bore encoder
         public static final int kStopperEncoderAChannel = 4; // blue wire
