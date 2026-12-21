@@ -88,7 +88,7 @@ public class CANUtil implements Mechanism {
         } else {
             return;
         }
-        if (refreshTimer.hasElapsed(Seconds.of(0.5))) {
+        if (refreshTimer.hasElapsed(Seconds.of(2))) {
             synchronized (devices) {
                 for (CANDeviceEntry entry : devices) {
                     getDisconnected(entry);

@@ -23,6 +23,7 @@
 package first.robot.mechanisms;
 
 import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.Seconds;
 import static org.wpilib.units.Units.Volts;
 
@@ -39,6 +40,7 @@ import com.ctre.phoenix6.sim.TalonFXSimState;
 
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Trigger;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.discrete.DigitalInput;
@@ -74,12 +76,13 @@ public class HoodedShooter implements Mechanism {
 
     private LinearFilter mechanismAngleFilter = LinearFilter.movingAverage(5);
     private Angle mechanismAngleFiltered = Degrees.of(0);
+    private Angle mechanismAngleSetpoint = Degrees.of(0);
 
     // private final int _alertid = bAlerts.newAlert("");
 
-    private final TunableDouble tunablekP = Tunables.addDouble("HoodedShooter/kP", 0.8);
-    private final TunableDouble tunablekI = Tunables.addDouble("HoodedShooter/kI", 0.3);
-    private final TunableDouble tunablekD = Tunables.addDouble("HoodedShooter/kD", 0.08);
+    private final TunableDouble tunablekP = Tunables.addDouble("HoodedShooter/kP", 1.0);
+    private final TunableDouble tunablekI = Tunables.addDouble("HoodedShooter/kI", 0.0);
+    private final TunableDouble tunablekD = Tunables.addDouble("HoodedShooter/kD", 0.0);
     private final TunableDouble tunablekG = Tunables.addDouble("HoodedShooter/kG", 0);
     private final TunableBoolean tunableApplyGains = Tunables.addBoolean("HoodedShooter/Apply Gains", false);
 
@@ -100,6 +103,12 @@ public class HoodedShooter implements Mechanism {
         mechanismAngleFiltered = Degrees.of(mechanismAngleFilter.calculate(m_hood.getPosition().getValue().div(ratio).in(Degrees)));
 
         Telemetry.log("HoodedShooter/mechanismAngleFiltered", mechanismAngleFiltered.in(Degrees));
+        Telemetry.log("HoodedShooter/mechanismAngleSetpoint", mechanismAngleSetpoint.in(Degrees));
+        Telemetry.log("HoodedShooter/motorPosition", m_hood.getPosition().getValue().div(ratio).in(Degrees));
+        Telemetry.log("HoodedShooter/motorVelocity", m_hood.getVelocity().getValue().div(ratio).in(RadiansPerSecond));
+        Telemetry.log("HoodedShooter/motorVoltage", m_hood.getMotorVoltage().getValue().in(Volts));
+        Telemetry.log("HoodedShooter/endstop", getEndstop());
+        Telemetry.log("HoodedShooter/atSetpoint", isAtSetpoint(Degrees.of(5)).getAsBoolean());
     }
     
     public boolean setGains(double kP, double kI, double kD, double kG) {
@@ -138,10 +147,21 @@ public class HoodedShooter implements Mechanism {
         return applyRequest(c_coast);
     }
 
+    public Angle getMechanismAngleSetpoint() {
+        return mechanismAngleSetpoint;
+    }
+
+    public Trigger isAtSetpoint(Angle tolerance) {
+        return new Trigger(() -> {
+            return mechanismAngleSetpoint.isNear(getMechanismAngle(), tolerance);
+        });
+    }
+
     public Command gotoMechanismAngle(Supplier<Angle> angle) {
         return run(coroutine -> {
             while (true) {
-                applyRequest(c_position.withPosition(angle.get().times(ratio)));
+                mechanismAngleSetpoint = angle.get();
+                applyRequest(c_position.withPosition(mechanismAngleSetpoint.times(ratio)));
                 coroutine.yield();
             }
         }).whenExited(
@@ -151,6 +171,7 @@ public class HoodedShooter implements Mechanism {
 
     public Command home(Time timeout) {
         return run(coroutine -> {
+            mechanismAngleSetpoint = Degrees.of(0);
             // If we're in simulation, we can't really home, so we just reset.
             if (RobotBase.isSimulation()) {
                 resetPosition();

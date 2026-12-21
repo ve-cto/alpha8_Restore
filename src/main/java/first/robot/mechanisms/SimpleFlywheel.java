@@ -25,6 +25,7 @@ package first.robot.mechanisms;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import com.ctre.phoenix6.CANBus;
@@ -39,6 +40,7 @@ import com.ctre.phoenix6.sim.TalonFXSimState;
 
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Trigger;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.math.filter.LinearFilter;
 import org.wpilib.math.system.DCMotor;
@@ -53,7 +55,10 @@ import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
 
 import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.Rotations;
 import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Volts;
+import org.wpilib.telemetry.Telemetry;
 
 public class SimpleFlywheel implements Mechanism {
     private CANUtil kCANUtil = CANUtil.getInstance();
@@ -87,9 +92,20 @@ public class SimpleFlywheel implements Mechanism {
     }
    
     public void periodic() {
-        // bAlerts.setAlertContents(alertMechanismVelocityId, getMechanismVelocity().toLongString());
-
         mechanismVelocityFilteredValue = RotationsPerSecond.of(mechanismVelocityFilter.calculate(getUnfilteredMechanismVelocity().in(RotationsPerSecond)));
+
+        Telemetry.log("SimpleFlywheel/mechanismVelocityFiltered", mechanismVelocityFilteredValue.in(RotationsPerSecond));
+        Telemetry.log("SimpleFlywheel/mechanismVelocitySetpoint", mechanismVelocitySetpoint.in(RotationsPerSecond));
+        Telemetry.log("SimpleFlywheel/atSetpoint", isAtSetpoint(RotationsPerSecond.of(5)).getAsBoolean());
+
+        synchronized (devices) {
+            for (deviceEntry device : devices) {
+                String prefix = "SimpleFlywheel/" + device.name;
+                Telemetry.log(prefix + "/motorVelocity", device.device.getVelocity().getValue().in(RotationsPerSecond));
+                Telemetry.log(prefix + "/motorPosition", device.device.getPosition().getValue().in(Rotations));
+                Telemetry.log(prefix + "/motorVoltage", device.device.getMotorVoltage().getValue().in(Volts));
+            }
+        }
     }
     
     private boolean exists(int id) {
@@ -136,7 +152,7 @@ public class SimpleFlywheel implements Mechanism {
         return status;
     }
 
-    private boolean setMechanismVelocity(AngularVelocity vel) {
+    private boolean setMechanismVelocityP(AngularVelocity vel) {
         synchronized (devices) {
             for (deviceEntry device : devices) {
                 StatusCode status = device.device.setControl(c_velocityVoltage.withVelocity(vel.times(device.ratio)));
@@ -165,7 +181,7 @@ public class SimpleFlywheel implements Mechanism {
     public Command setMechanismVelocity(Supplier<AngularVelocity> velocity) {
         return run(coroutine -> {
             while (true) {
-                setMechanismVelocity(velocity.get());
+                setMechanismVelocityP(velocity.get());
                 // bAlerts.setAlertContents(alertMechanismVelocityId, velocity.get().toLongString());
                 coroutine.yield();
             }
@@ -196,6 +212,10 @@ public class SimpleFlywheel implements Mechanism {
 
     public AngularVelocity getMechanismVelocitySetpoint() {
         return mechanismVelocitySetpoint;
+    }
+
+    public Trigger isAtSetpoint(AngularVelocity tolerance) {
+        return new Trigger(() -> getMechanismVelocity().isNear(getMechanismVelocitySetpoint(), tolerance));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -13,11 +13,13 @@ import first.robot.generated.TunerConstants;
 import first.robot.mechanisms.CommandSwerveDrivetrain;
 import first.robot.mechanisms.Feeder;
 import first.robot.mechanisms.HoodedShooter;
+import first.robot.mechanisms.Intake;
 import first.robot.mechanisms.Led;
 import first.robot.mechanisms.SimpleFlywheel;
 import first.robot.mechanisms.Stopper;
 import first.robot.util.BetterAlerts;
 import first.robot.util.CANUtil;
+import first.robot.util.FieldMap;
 import first.robot.util.OperatorConsole;
 
 import org.wpilib.command3.Command;
@@ -32,9 +34,13 @@ import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.framework.OpModeRobot;
 import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.system.RobotController;
 
 import static org.wpilib.units.Units.*;
+
+import java.util.function.Supplier;
 
 public class Robot extends OpModeRobot {
 	public CANUtil kCANUtil = CANUtil.getInstance();
@@ -44,8 +50,9 @@ public class Robot extends OpModeRobot {
 	public Led m_led = new Led();
 	public SimpleFlywheel m_flywheel = new SimpleFlywheel();
 	public HoodedShooter m_hood = new HoodedShooter();
-	private BetterAlerts bAlerts = BetterAlerts.getInstance();
 	public OperatorConsole operatorConsole = OperatorConsole.getInstance();
+	public Intake m_intake = new Intake();
+	public FieldMap fieldMap = new FieldMap();
 
 	private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
 	private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
@@ -58,7 +65,7 @@ public class Robot extends OpModeRobot {
 	private Trigger t_dsattached = new Trigger(() -> RobotState.isDSAttached());
 	private Trigger t_rslstate = new Trigger(() -> RobotController.getRSLState());
 	private Trigger t_brownedout = new Trigger(() -> RobotController.isBrownedOut());
-
+	
 	public Robot() {
 		m_led.setDefaultCommand(m_led.handleDefault());
 		t_dsattached.onTrue(m_led.flasher.startFlashing(Constants.Led.StatusList.DSCONNECTED, 1, 0.75));
@@ -103,6 +110,7 @@ public class Robot extends OpModeRobot {
 		m_flywheel.periodic();
 		m_hood.periodic();
 		operatorConsole.periodic();
+		m_intake.periodic();
 		// Epilogue.update(this);
 	}
 

@@ -30,8 +30,6 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandGamepad;
-import org.wpilib.command3.button.CommandNiDsPS4Controller;
-import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.driverstation.GenericHID.RumbleType;
 import org.wpilib.util.Alert.Level;
 

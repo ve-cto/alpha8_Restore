@@ -387,8 +387,13 @@ void loop() {
     uint8_t paletteIndex = (startPos16 + (i * stepPerLed)) >> 8; // blend it clockwise
     ledEstopStrip[i] = ColorFromPalette(currentPalette, paletteIndex, 255, LINEARBLEND);
   }
+  if (isEstopPressed) {
+    for (int i = 0; i < 8; i++) {
+      ledEstopStrip[i * (LED_NUM) / 8].setRGB(255, 255, 0);
+    }
+  }
   FastLED.show();
-
+          
   if (usb_hid.ready()) {
     memset(&ds4_report, 0, sizeof(ds4_report));
 

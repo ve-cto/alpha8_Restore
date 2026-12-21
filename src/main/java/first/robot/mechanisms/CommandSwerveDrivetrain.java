@@ -2,7 +2,9 @@ package first.robot.mechanisms;
 
 import static org.wpilib.units.Units.*;
 
+import java.util.DoubleSummaryStatistics;
 import java.util.Optional;
+import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
 // import com.ctre.phoenix6.CANBus;
@@ -556,7 +558,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
         return offset;
     }
     
-    public double pointToTranslation2d(Translation2d target, double velX, double velY) {
+    private double pointToTranslation2d(Translation2d target, double velX, double velY) {
         Pose2d curPose = this.getState().Pose;
         Translation2d targetPoseRelative = target.minus(curPose.getTranslation());
         Rotation2d targetRotationRelative = new Rotation2d(Math.atan2(-targetPoseRelative.getY(), -targetPoseRelative.getX()));
@@ -585,6 +587,41 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Me
             .withTargetDirection(targetRotationRelative)
         );
         return offset;
+    }
+
+    public Command pointToTranslation2d(Supplier<Translation2d> target, DoubleSupplier velX, DoubleSupplier velY) {
+        return run(coroutine -> {
+            while (true) {
+                Pose2d curPose = this.getState().Pose;
+                Translation2d targetPoseRelative = target.get().minus(curPose.getTranslation());
+                Rotation2d targetRotationRelative = new Rotation2d(Math.atan2(-targetPoseRelative.getY(), -targetPoseRelative.getX()));
+                Optional<Alliance> a = MatchState.getAlliance();
+                if (a.isPresent()) {
+                    if (a.get() == Alliance.BLUE) {
+                        targetRotationRelative = targetRotationRelative.rotateBy(Rotation2d.k180deg);
+                    }
+                }
+                
+                // Rotation2d rotError = curPose.getRotation().minus(targetRotationRelative);
+                // SmartDashboard.putNumber("rotError", rotError.getDegrees());
+                // SmartDashboard.putNumber("targetRotationRel", targetRotationRelative.getDegrees());
+                // double offset = targetRotationRelative.getRadians() - curPose.getRotation().getRadians();
+                // double offset = Math.abs(targetRotationRelative.getRadians());
+                // double offset = Math.toDegrees(Math.acos((-targetPoseRelative.getX()*curPose.getRotation().getSin() - targetPoseRelative.getY()*curPose.getRotation().getCos()) / targetPoseRelative.getNorm()));
+                double offset = Math.atan2(target.get().getY() - curPose.getY(), target.get().getX() - curPose.getX());
+                offset = offset - curPose.getRotation().getRadians();
+                offset = normalizeRadians(offset);
+                // double offset2 = Math.toDegrees(curPose.getRotation().getRadians())-offset;
+                // SmartDashboard.putNumber("currposeradians", curPose.getRotation().getRadians());
+                // SmartDashboard.putNumber("pointoffset", offset);
+                this.setControl(
+                    point.withVelocityX(velX.getAsDouble())
+                    .withVelocityY(velY.getAsDouble())
+                    .withTargetDirection(targetRotationRelative)
+                );
+                coroutine.yield();
+            }
+        }).named("CommandSwerveDrivetrain.pointToTranslation2d");
     }
     
     public double[] calculatePointOffsetRotationRequirement(Translation2d target) {

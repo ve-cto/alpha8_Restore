@@ -22,11 +22,18 @@
 
 package first.robot.mechanisms;
 
+import static org.wpilib.units.Units.Rotations;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Volts;
+
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Trigger;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.discrete.DigitalInput;
 import org.wpilib.hardware.rotation.Encoder;
 import org.wpilib.math.controller.PIDController;
+import org.wpilib.telemetry.Telemetry;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -49,11 +56,21 @@ public class Stopper implements Mechanism {
         m_stopper = new TalonFX(Constants.Hardware.kStopperId, new CANBus(CANPort.CAN_S0));
         kCANUtil.registerDevice("Stopper", Constants.Hardware.kStopperId, new CANBus(CANPort.CAN_S0), CANUtil.DeviceType.TalonFX, m_stopper);
         s_encoder.setRateWindow(50);
+        
     }
 
     public void periodic() {
         this.position = s_encoder.getDistance();
         this.switchTriggered = s_switch.get();
+
+        Telemetry.log("Stopper/position", position);
+        Telemetry.log("Stopper/extendedSetpoint", kExtendedPosition);
+        Telemetry.log("Stopper/atExtendedSetpoint", isAtSetpoint().getAsBoolean());
+        Telemetry.log("Stopper/homed", getHomed());
+        Telemetry.log("Stopper/switchTriggered", switchTriggered);
+        Telemetry.log("Stopper/motorVelocity", m_stopper.getVelocity().getValue().in(RotationsPerSecond));
+        Telemetry.log("Stopper/motorPosition", m_stopper.getPosition().getValue().in(Rotations));
+        Telemetry.log("Stopper/motorVoltage", m_stopper.getMotorVoltage().getValue().in(Volts));
     }
 
     private void set(double speed) {
@@ -76,9 +93,39 @@ public class Stopper implements Mechanism {
         }
     }
 
-    private void extend() {
+    private void gotoExtendedPosition() {
         this.set(mechanismPIDController.calculate(this.position, kExtendedPosition));
     }
 
-    
+    private boolean getHomed() {
+        return switchTriggered;
+    }
+
+    public Trigger isAtSetpoint() {
+        return new Trigger(() -> {
+            return Math.abs(kExtendedPosition - this.position) < 100;
+        });
+    }
+    public Trigger isHomed() {
+        return new Trigger(() -> getHomed());
+    }
+
+    public Command retract() {
+        return run(coroutine -> {
+            while (!getHomed()) {
+                home();
+                coroutine.yield();
+            }
+        }).named("Stopper.retract");
+    }
+
+    public Command extend() {
+        return run(coroutine -> {
+            while (isAtSetpoint().negate().getAsBoolean()) {
+                gotoExtendedPosition();
+                coroutine.yield();
+            }
+            stop();
+        }).named("Stopper.extend");
+    }
 }

@@ -37,17 +37,26 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.units.measure.Voltage;
 
+import static org.wpilib.units.Units.Rotations;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Volts;
+import org.wpilib.telemetry.Telemetry;
+
 public class Intake implements Mechanism {
     private CANUtil kCANUtil = CANUtil.getInstance(); 
     private CANBus canbus = new CANBus(CANPort.CAN_S0);
     private TalonFX m_intake = new TalonFX(Constants.Hardware.kIntakeId, new CANBus(CANPort.CAN_S0));
+    private boolean running = false;
 
     public Intake() {
         kCANUtil.registerDevice("Feeder", Constants.Hardware.kIntakeId, canbus, CANUtil.DeviceType.TalonFX, m_intake);
     }
 
     public void periodic() {
-
+        Telemetry.log("Intake/running", running);
+        Telemetry.log("Intake/motorVelocity", m_intake.getVelocity().getValue().in(RotationsPerSecond));
+        Telemetry.log("Intake/motorPosition", m_intake.getPosition().getValue().in(Rotations));
+        Telemetry.log("Intake/motorVoltage", m_intake.getMotorVoltage().getValue().in(Volts));
     }
 
     private void run(double percentage) {
@@ -64,6 +73,7 @@ public class Intake implements Mechanism {
 
     public Command stop() {
         return run(coroutine -> {
+            running = false;
             while (true) {
                 coast();
                 coroutine.yield();
@@ -73,6 +83,7 @@ public class Intake implements Mechanism {
     
     public Command runPercentage(DoubleSupplier percentage) {
         return run(coroutine -> {
+            running = true;
             while (true) {
                 run(percentage.getAsDouble());
                 coroutine.yield();
@@ -82,10 +93,11 @@ public class Intake implements Mechanism {
 
     public Command runVoltage(Supplier<Voltage> volt) {
         return run(coroutine -> {
+            running = true;
             while (true) {
                 run(volt.get());
                 coroutine.yield();
             }
-        }).named("Intake.runVoltage");
+        }).whenExited(() -> running = false).named("Intake.runVoltage");
     }
 }

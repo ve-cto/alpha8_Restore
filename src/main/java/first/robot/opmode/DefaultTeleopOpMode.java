@@ -1,12 +1,12 @@
 package first.robot.opmode;
 
-import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandXboxController;
-import org.wpilib.driverstation.GenericHID.RumbleType;
 import org.wpilib.opmode.PeriodicOpMode;
 
 import first.robot.Constants;
 import first.robot.Robot;
+import first.robot.ShootAtTarget;
+
 import org.wpilib.opmode.Teleop;
 import org.wpilib.units.measure.AngularVelocity;
 
@@ -26,12 +26,12 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
     private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
     private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
 
+    private ShootAtTarget shootAtTarget;
+    
     private final SwerveRequest.FieldCentric driveFieldCentric = new SwerveRequest.FieldCentric()
         .withDeadband(MaxSpeed * Constants.Swerve.kDeadbandFraction)
         .withRotationalDeadband(MaxAngularRate * Constants.Swerve.kDeadbandFraction) // Add a 10% deadband
         .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
-    
-
     
     private AngularVelocity kTestVel = RotationsPerSecond.of(10);
 
@@ -44,27 +44,20 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
                 .withRotationalRate(-primaryJoystick.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
         ));
 
-        // t_enabled
-        //     .onTrue(null)
-        //     .onFalse(null);
-        // robot.kCANUtil.setDefaultCommand(robot.kCANUtil.simulateDisconnectError(primaryJoystick.a()));
-        // primaryJoystick.a()
-        //     .whileTrue(robot.kCANUtil.simulateDisconnectError(primaryJoystick.a()))
-        //     .whileFalse(robot.kCANUtil.simulateDisconnectError(primaryJoystick.a()));
-        // primaryJoystick.b()
-        //     .whileTrue(robot.kCANUtil.simulateMagenetPositioningError(primaryJoystick.b()))
-        //     .whileFalse(robot.kCANUtil.simulateMagenetPositioningError(primaryJoystick.b()));
-        
         robot.m_flywheel.setDefaultCommand(robot.m_flywheel.stop());
-        primaryJoystick.a()
-            .whileTrue(robot.m_flywheel.setMechanismVelocity(() -> kTestVel));
-    
         robot.m_hood.setDefaultCommand(robot.m_hood.home(Seconds.of(3)));
-        primaryJoystick.b()
-            .whileTrue(robot.m_hood.gotoMechanismAngle(() -> Degrees.of(primaryJoystick.getRightTrigger()).times(100)));
+        robot.m_intake.setDefaultCommand(robot.m_intake.stop());
+        robot.m_stopper.setDefaultCommand(robot.m_stopper.extend());
+        robot.m_feeder.setDefaultCommand(robot.m_feeder.stop());
 
-        robot.operatorConsole.switch1()
-            .whileTrue(robot.m_flywheel.setMechanismVelocity(() -> RotationsPerSecond.of(5)));
+        shootAtTarget = new ShootAtTarget(
+            robot,
+            () -> robot.fieldMap.getHubPose().getTranslation(),
+            () -> -primaryJoystick.getLeftY() * MaxSpeed,
+            () -> -primaryJoystick.getLeftX() * MaxSpeed
+        );
+
+        primaryJoystick.a().whileTrue(shootAtTarget);
     }
 
     @Override
