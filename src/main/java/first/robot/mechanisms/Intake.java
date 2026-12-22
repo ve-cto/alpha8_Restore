@@ -49,8 +49,8 @@ public class Intake extends MechanismFlywheelTemplate {
     private boolean running = false;
 
     public Intake() {
-        super("Intake");
-        addDevice("Intake", Constants.Hardware.kIntakeId, canbus, InvertedValue.Clockwise_Positive, 1, 0.001);
+        super("Intake", 1, 0.001);
+        addDevice("Intake", Constants.Hardware.kIntakeId, canbus, InvertedValue.Clockwise_Positive);
     }
 
     public void periodic() {

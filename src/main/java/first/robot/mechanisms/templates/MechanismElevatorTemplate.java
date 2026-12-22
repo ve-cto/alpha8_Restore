@@ -39,6 +39,7 @@ import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert.Level;
 
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.configs.FeedbackConfigs;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
@@ -49,6 +50,7 @@ import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.controls.StaticBrake;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.sim.TalonFXSimState;
@@ -92,7 +94,7 @@ public class MechanismElevatorTemplate implements Mechanism {
     private Distance distanceSetpoint = Meters.of(0);
     private Angle angleSetpoint = Rotations.of(0);
 
-    private TalonFXConfiguration motorConfig = new TalonFXConfiguration();
+    private TalonFXConfiguration motorConfig = new TalonFXConfiguration(); // TODO: NOT DO THIS AAHHHHH, at least, not share this configuration between motor objects, see ArmTemplate and copy from that (config in record)
 
     private record deviceEntry(
         String name,
@@ -126,7 +128,8 @@ public class MechanismElevatorTemplate implements Mechanism {
         tunablekA = Tunables.addDouble(name + "/kA", 0.0);
         tunableApplyGains = Tunables.addBoolean(name + "/Apply Gains", false);
 
-        kRotationsPer1M = Rotations.of(gearing / (2*Math.PI*drumRadius.in(Meters)));
+        // kRotationsPer1M = Rotations.of(gearing / (2*Math.PI*drumRadius.in(Meters))); // use this one if sensorToMechanismRatio is 1
+        kRotationsPer1M = Rotations.of(1 / (2*Math.PI*drumRadius.in(Meters))); 
 
         if (RobotBase.isSimulation()) {
             DCMotor gearbox = DCMotor.getKrakenX60(numMotors);
@@ -158,8 +161,8 @@ public class MechanismElevatorTemplate implements Mechanism {
         Telemetry.log(name + "/MotionMagic/jerk", motorConfig.MotionMagic.MotionMagicJerk);
 
         for (deviceEntry entry : devices) {
-            Telemetry.log(name + "/Motors/" + entry.name + "/motorVelocity", entry.device.getVelocity().getValue().in(RotationsPerSecond));
-            Telemetry.log(name + "/Motors/" + entry.name + "/motorPosition", entry.device.getPosition().getValue().in(Rotations));
+            Telemetry.log(name + "/Motors/" + entry.name + "/rotorVelocity", entry.device.getVelocity().getValue().in(RotationsPerSecond));
+            Telemetry.log(name + "/Motors/" + entry.name + "/rotorPosition", entry.device.getPosition().getValue().in(Rotations));
             Telemetry.log(name + "/Motors/" + entry.name + "/motorVoltage", entry.device.getMotorVoltage().getValue().in(Volts));
             Telemetry.log(name + "/Motors/" + entry.name + "/motorThrottle", entry.device.getThrottle());
             Telemetry.log(name + "/Motors/" + entry.name + "/isRunning", entry.device.getThrottle() != 0);
@@ -176,8 +179,10 @@ public class MechanismElevatorTemplate implements Mechanism {
     public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert) {
         int id = devices.size();
         TalonFX device = new TalonFX(deviceId, bus);
-        MotorOutputConfigs config = new MotorOutputConfigs().withInverted(invert);
-        device.getConfigurator().apply(config);
+        MotorOutputConfigs mconfig = new MotorOutputConfigs().withInverted(invert);
+        FeedbackConfigs fconfig = new FeedbackConfigs().withSensorToMechanismRatio(this.gearing).withFeedbackSensorSource(FeedbackSensorSourceValue.RotorSensor);
+        this.motorConfig = this.motorConfig.withFeedback(fconfig).withMotorOutput(mconfig);
+        device.getConfigurator().apply(this.motorConfig);
         deviceEntry entry = new deviceEntry(name, device, drumRadius);
 
         devices.add(entry);
@@ -336,17 +341,19 @@ public class MechanismElevatorTemplate implements Mechanism {
     }
 
     private boolean _isAtSetpoint(Distance tolerance) {
-        Distance t = Meters.of(0);
+        // Distance t = Meters.of(0);
         // synchronized (devices) {
         //     for (deviceEntry entry : devices) {
         //         t = t.plus(Meters.of(entry.device.getPosition().getValue().in(Rotations) * kRotationsPer1M.in(Rotations)));
         //     }
         // }
         // t = t.div(numMotors);
-        t = Meters.of(devices.get(0).device.getPosition().getValue().in(Rotations));
+        // t = Meters.of(devices.get(0).device.getPosition().getValue().in(Rotations));
         // System.out.print(t.toLongString());
         // System.out.println(t.isNear(getDistanceSetpoint(), tolerance));
-        return t.isNear(getDistanceSetpoint(), tolerance);
+        Distance position = Meters.of(devices.get(0).device.getPosition().getValue().in(Rotations) * 2.0 * Math.PI * drumRadius.in(Meters));
+
+        return position.isNear(getDistanceSetpoint(), tolerance);
     }
     public Trigger isAtSetpoint(Distance tolerance) {
         return new Trigger(() -> _isAtSetpoint(tolerance));

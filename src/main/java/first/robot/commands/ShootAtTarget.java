@@ -1,4 +1,4 @@
-package first.robot;
+package first.robot.commands;
 
 import static org.wpilib.units.Units.Degrees;
 import static org.wpilib.units.Units.RotationsPerSecond;
@@ -14,6 +14,7 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Trigger;
 import org.wpilib.math.geometry.Translation2d;
 
+import first.robot.Robot;
 import first.robot.util.TrajectoryCalculator;
 
 public class ShootAtTarget implements Command {

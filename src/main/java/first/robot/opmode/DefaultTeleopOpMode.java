@@ -5,7 +5,7 @@ import org.wpilib.opmode.PeriodicOpMode;
 
 import first.robot.Constants;
 import first.robot.Robot;
-import first.robot.ShootAtTarget;
+import first.robot.commands.ShootAtTarget;
 
 import org.wpilib.opmode.Teleop;
 import org.wpilib.units.measure.AngularVelocity;
@@ -57,15 +57,23 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
             () -> -primaryJoystick.getLeftX() * MaxSpeed
         );
 
-        robot.m_elevator.setDefaultCommand(robot.m_elevator.staticBrake());
-        primaryJoystick.b().whileTrue(
-            robot.m_elevator.goToHeight(Meters.of(1))
-        );
+        // robot.m_elevator.setDefaultCommand(robot.m_elevator.staticBrake());
+        // primaryJoystick.b().whileTrue(
+            // robot.m_elevator.goToHeight(Meters.of(1))
+        // );
+        // primaryJoystick.x().whileTrue(
+            // robot.m_elevator.home()  
+        // );
+
+        // primaryJoystick.a().whileTrue(shootAtTarget);
+        primaryJoystick.a().whileTrue(robot.m_arm.goToAngle(() -> Degrees.of(30)));
+        primaryJoystick.b().whileTrue(robot.m_arm.goToAngle(() -> Degrees.of(-30)));
+
         primaryJoystick.x().whileTrue(
-            robot.m_elevator.home()  
+            robot.m_arm.goToAngle(() -> Degrees.of((primaryJoystick.getRightTrigger() * 90) - 45))
         );
 
-        primaryJoystick.a().whileTrue(shootAtTarget);
+        robot.m_arm.setDefaultCommand(robot.m_arm.staticBrake());
     }
 
     @Override

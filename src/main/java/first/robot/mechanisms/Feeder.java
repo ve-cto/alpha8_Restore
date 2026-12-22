@@ -38,8 +38,8 @@ public class Feeder extends MechanismFlywheelTemplate {
     private boolean isFeeding = false;
 
     public Feeder() {
-        super("Feeder");
-        addDevice("Feeder", Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1, 0.001);    
+        super("Feeder", 1, 0.001);
+        addDevice("Feeder", Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive);    
     }
 
     public void periodic() {

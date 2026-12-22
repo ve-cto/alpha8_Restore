@@ -36,11 +36,14 @@ import java.util.stream.DoubleStream;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
+import com.ctre.phoenix6.configs.FeedbackConfigs;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.CoastOut;
 import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.sim.TalonFXSimState;
 
@@ -78,6 +81,8 @@ public class MechanismFlywheelTemplate implements Mechanism {
     private AngularVelocity mechanismVelocityFilteredValue = RotationsPerSecond.of(0);
 
     private final String name;
+    private final double ratio;
+    private final double inertia;
 
     private final TunableDouble tunablekP;
     private final TunableDouble tunablekI;
@@ -87,8 +92,10 @@ public class MechanismFlywheelTemplate implements Mechanism {
     private final TunableBoolean tunableApplyGains;
 
     
-    public MechanismFlywheelTemplate(String name) {
+    public MechanismFlywheelTemplate(String name, double ratio, double J) {
         this.name = name;
+        this.ratio = ratio;
+        this.inertia = J;
         tunablekP = Tunables.addDouble(name + "/kP", 1.0);
         tunablekI = Tunables.addDouble(name + "/kI", 0.0);
         tunablekD = Tunables.addDouble(name + "/kD", 0.0);
@@ -115,16 +122,18 @@ public class MechanismFlywheelTemplate implements Mechanism {
         return id >= 0 && id < devices.size();
     }
 
-    public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert, double ratio, double J) {
+    public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert) {
         int id = devices.size();
         TalonFX device = new TalonFX(deviceId, bus);
-        MotorOutputConfigs config = new MotorOutputConfigs().withInverted(invert);
+        MotorOutputConfigs mconfig = new MotorOutputConfigs().withInverted(invert);
+        FeedbackConfigs fconfig = new FeedbackConfigs().withSensorToMechanismRatio(ratio).withFeedbackSensorSource(FeedbackSensorSourceValue.RotorSensor);
+        TalonFXConfiguration config = new TalonFXConfiguration().withMotorOutput(mconfig).withFeedback(fconfig); // <-----
         device.getConfigurator().apply(config);
         deviceEntry entry = new deviceEntry(name, device, ratio);
         devices.add(entry);
         if (RobotBase.isSimulation()) {
             simDeviceEntry sEntry = new simDeviceEntry(
-                new FlywheelSim(Models.flywheelFromPhysicalConstants(DCMotor.getKrakenX60(1), J, ratio), 
+                new FlywheelSim(Models.flywheelFromPhysicalConstants(DCMotor.getKrakenX60(1), this.inertia, ratio), 
                 DCMotor.getKrakenX60(1)), device.getSimState(),
                 ratio
             );
@@ -176,7 +185,7 @@ public class MechanismFlywheelTemplate implements Mechanism {
     public Command setMechanismVelocity(Supplier<AngularVelocity> velocity) {
         return run(coroutine -> {
             while (true) {
-                setMechanismVelocityP(velocity.get());
+                _setMechanismVelocity(velocity.get());
                 // bAlerts.setAlertContents(alertMechanismVelocityId, velocity.get().toLongString());
                 coroutine.yield();
             }
@@ -203,12 +212,13 @@ public class MechanismFlywheelTemplate implements Mechanism {
         return status;
     }
 
-    public AngularVelocity getMotorVelocity(int id) {
-        return devices.get(id).device.getVelocity().getValue();
-    }
+    // public AngularVelocity getMotorVelocity(int id) {
+    //     return devices.get(id).device.getVelocity().getValue();
+    // }
 
     public AngularVelocity getUnfilteredMechanismVelocity() {
-        if (exists(0)) return devices.get(0).device.getVelocity().getValue().div(devices.get(0).ratio);
+        // if (exists(0)) return devices.get(0).device.getVelocity().getValue().div(devices.get(0).ratio);
+        if (exists(0)) return devices.get(0).device.getVelocity().getValue();
         return RotationsPerSecond.of(0);
     }
 
@@ -239,18 +249,18 @@ public class MechanismFlywheelTemplate implements Mechanism {
         
 
         for (deviceEntry entry : devices) {
-            Telemetry.log(name + "/Motors/" + entry.name + "/motorVelocity", entry.device.getVelocity().getValue().in(RotationsPerSecond));
-            Telemetry.log(name + "/Motors/" + entry.name + "/motorPosition", entry.device.getPosition().getValue().in(Rotations));
+            Telemetry.log(name + "/Motors/" + entry.name + "/rotorVelocity", entry.device.getVelocity().getValue().times(ratio).in(RotationsPerSecond));
+            Telemetry.log(name + "/Motors/" + entry.name + "/rotorPosition", entry.device.getPosition().getValue().times(ratio).in(Rotations));
             Telemetry.log(name + "/Motors/" + entry.name + "/motorVoltage", entry.device.getMotorVoltage().getValue().in(Volts));
             Telemetry.log(name + "/Motors/" + entry.name + "/motorThrottle", entry.device.getThrottle());
             Telemetry.log(name + "/Motors/" + entry.name + "/isRunning", entry.device.getThrottle() != 0);
         }
     }
 
-    private boolean setMechanismVelocityP(AngularVelocity vel) {
+    private boolean _setMechanismVelocity(AngularVelocity vel) {
         synchronized (devices) {
             for (deviceEntry device : devices) {
-                StatusCode status = device.device.setControl(c_velocityVoltage.withVelocity(vel.times(device.ratio)));
+                StatusCode status = device.device.setControl(c_velocityVoltage.withVelocity(vel));
                 if (status.isError()) {
                     // TODO: handle errors, out of range error
                 }
@@ -280,7 +290,10 @@ public class MechanismFlywheelTemplate implements Mechanism {
                 simDevice.tfxsim.setSupplyVoltage(RobotController.getBatteryVoltage());
                 simDevice.fwsim.setInputVoltage(simDevice.tfxsim.getMotorVoltage());
                 simDevice.fwsim.update(0.02);
-                simDevice.tfxsim.setRotorVelocity(RadiansPerSecond.of(simDevice.fwsim.getAngularVelocity()));
+
+                AngularVelocity mechanismRps = RadiansPerSecond.of(simDevice.fwsim.getAngularVelocity());
+                AngularVelocity rotorRps = mechanismRps.times(simDevice.ratio);
+                simDevice.tfxsim.setRotorVelocity(rotorRps);
             }
         }
     }

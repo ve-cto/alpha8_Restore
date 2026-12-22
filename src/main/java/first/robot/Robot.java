@@ -10,6 +10,7 @@ import com.ctre.phoenix6.swerve.SwerveRequest;
 
 import first.robot.Telemetry;
 import first.robot.generated.TunerConstants;
+import first.robot.mechanisms.Arm;
 import first.robot.mechanisms.CommandSwerveDrivetrain;
 import first.robot.mechanisms.Elevator;
 import first.robot.mechanisms.Feeder;
@@ -56,6 +57,7 @@ public class Robot extends OpModeRobot {
 	public Intake m_intake = new Intake();
 	public FieldMap fieldMap = new FieldMap();
 	public Elevator m_elevator = new Elevator();
+	public Arm m_arm = new Arm(); 
 
 	private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
 	private double MaxAngularRate = RotationsPerSecond.of(Constants.Swerve.kMaxAngularRps).in(RadiansPerSecond); // max angular velocity
@@ -119,6 +121,7 @@ public class Robot extends OpModeRobot {
 		m_shooter.periodic();
 		// Epilogue.update(this);
 		m_elevator.periodic();
+		m_arm.periodic();
 	}
 
 	@Override
@@ -129,5 +132,6 @@ public class Robot extends OpModeRobot {
 		m_feeder.simulationPeriodic();
 		m_intake.simulationPeriodic();
 		m_elevator.simulationPeriodic();
+		m_arm.simulationPeriodic();
 	}
 }

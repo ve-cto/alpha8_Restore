@@ -10,9 +10,9 @@ import first.robot.mechanisms.templates.MechanismFlywheelTemplate;
 
 public class Shooter extends MechanismFlywheelTemplate {
     public Shooter() {
-        super("Shooter");
-        addDevice("ShooterL", Constants.Hardware.kShooterLId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1, 0.004);
-        addDevice("ShooterR", Constants.Hardware.kShooterRId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive, 1, 0.004);
+        super("Shooter", 1, 0.004);
+        addDevice("ShooterL", Constants.Hardware.kShooterLId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive);
+        addDevice("ShooterR", Constants.Hardware.kShooterRId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive);
     }
 
     public void periodic() {
