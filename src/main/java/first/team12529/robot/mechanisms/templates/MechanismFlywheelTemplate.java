@@ -32,7 +32,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
-import java.util.stream.DoubleStream;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
@@ -64,6 +63,7 @@ import org.wpilib.telemetry.Telemetry;
 import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.tunable.TunableDouble;
 import org.wpilib.tunable.Tunables;
+import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert.Level;
@@ -83,6 +83,7 @@ public class MechanismFlywheelTemplate implements Mechanism {
     private final String name;
     private final double ratio;
     private final double inertia;
+    private final int numMotors;
 
     private final TunableDouble tunablekP;
     private final TunableDouble tunablekI;
@@ -92,8 +93,9 @@ public class MechanismFlywheelTemplate implements Mechanism {
     private final TunableBoolean tunableApplyGains;
 
     
-    public MechanismFlywheelTemplate(String name, double ratio, double J) {
+    public MechanismFlywheelTemplate(String name, int numMotors, double ratio, double J) {
         this.name = name;
+        this.numMotors = numMotors;
         this.ratio = ratio;
         this.inertia = J;
         tunablekP = Tunables.addDouble(name + "/kP", 1.0);
@@ -104,7 +106,7 @@ public class MechanismFlywheelTemplate implements Mechanism {
         tunableApplyGains = Tunables.addBoolean(name + "/Apply Gains", false);
     }
 
-    private record deviceEntry( //TODO: device config in here
+    private record deviceEntry( //TODO: device config in here like MechanismArmTemplate
         String name,
         TalonFX device,
         double ratio
@@ -118,10 +120,23 @@ public class MechanismFlywheelTemplate implements Mechanism {
     ) {}
     private final List<simDeviceEntry> simDevices = Collections.synchronizedList(new ArrayList<>());
     
+    /**
+     * Get whether a device of a given (local) ID exists within this Mechanism.
+     * @param id ID to check
+     * @return True if device exists
+     */
     private boolean exists(int id) {
         return id >= 0 && id < devices.size();
     }
 
+    /**
+     * Create a new TalonFX object into this Mechanism with given information.
+     * @param name Readable device name 
+     * @param deviceId CAN ID of device on local bus
+     * @param bus CANBus object that device is present on
+     * @param invert InvertedValue of the rotational invert of the device
+     * @return
+     */
     public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert) {
         int id = devices.size();
         TalonFX device = new TalonFX(deviceId, bus);
@@ -143,6 +158,10 @@ public class MechanismFlywheelTemplate implements Mechanism {
         return id;
     }
 
+    /**
+     * Command a voltage output of all motors in this mechanism.
+     * @param volt Voltage output.
+     */
     public void setAllVoltage(Voltage volt) {
         synchronized (devices) {
             for (deviceEntry entry : devices) {
@@ -151,12 +170,20 @@ public class MechanismFlywheelTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Command a voltage output of all motors in this mechanism.
+     * @param volt Voltage output as a supplier.
+     */
     public Command setAllVoltage(Supplier<Voltage> volt) {
         return run(coroutine -> {
             setAllVoltage(volt.get());
         }).named(String.format("%s.setAllVoltage", name));
     }
 
+    /**
+     * Command a throttle output of all motors in this mechanism.
+     * @param throttle Throttle output in the range of -1 to 1.
+     */
     public void setAllThrottle(double throttle) {
         synchronized (devices) {
             for (deviceEntry entry : devices) {
@@ -165,16 +192,39 @@ public class MechanismFlywheelTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Command a throttle output of all motors in this mechanism.
+     * @param throttle Throttle output in the range of -1 to 1 as a DoubleSupplier.
+     */
     public Command setAllThrottle(DoubleSupplier throttle) {
         return run(coroutine -> {
             setAllThrottle(throttle.getAsDouble());
         }).named(String.format("%s.setAllThrottle", name));
     }
 
+    /**
+     * Configure the PID+ gains of a specific device in this mechanism.
+     * @param id Local ID of device to configure.
+     * @param kP
+     * @param kI
+     * @param kD
+     * @param kS
+     * @param kV
+     * @return
+     */
     public StatusCode setGains(int id, double kP, double kI, double kD, double kS, double kV) {
         return applySlot0Configs(id, new Slot0Configs().withKP(kP).withKI(kI).withKD(kD).withKV(kV).withKS(kS));
     }
     
+    /**
+     * Configure the PID+ gains of the devices in this mechanism.
+     * @implNote All devices in this mechanism are configured with this method.
+     * @param kP
+     * @param kI
+     * @param kD
+     * @param kS
+     * @param kV
+     */
     public void setGains(double kP, double kI, double kD, double kS, double kV) {
         Slot0Configs config = new Slot0Configs().withKP(kP).withKI(kI).withKD(kD).withKV(kV).withKS(kS);
         for (int i = 0; i < devices.size(); i++) {
@@ -182,6 +232,11 @@ public class MechanismFlywheelTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Command a velocity setpoint of the mechanism relative to 0, where +ve is clockwise.
+     * @param velocity Velocity setpoint relative to 0.
+     * @return Repeating command.
+     */
     public Command setMechanismVelocity(Supplier<AngularVelocity> velocity) {
         return run(coroutine -> {
             while (true) {
@@ -192,15 +247,24 @@ public class MechanismFlywheelTemplate implements Mechanism {
         }).named(String.format("%s.setMechanismVelocity", name));
     }
 
-    public Command stop() {
+    /**
+     * Command the mechanism to CoastOut, removing all power and restrictions to the motors.
+     * @return Repeating command.
+     */
+    public Command coast() {
         return run(coroutine -> {
+            mechanismVelocitySetpoint = RotationsPerSecond.of(0);
             while (true) {
-                stopMotors();
-                coroutine.yield();
+                synchronized (devices) {
+                    for (deviceEntry device : devices) {
+                        device.device.setControl(c_coastOut);
+                    }
+                }
             }
         }).named("SimpleFlywheel.stop");
     }
 
+    //TODO: make more like MechanismArmTemplate with consumers
     private StatusCode applySlot0Configs(int id, Slot0Configs config) {
         StatusCode status = devices.get(id).device.getConfigurator().apply(config);
         if (!status.isOK()) {
@@ -216,24 +280,58 @@ public class MechanismFlywheelTemplate implements Mechanism {
     //     return devices.get(id).device.getVelocity().getValue();
     // }
 
+    //TODO: average output across all the motors
+    /**
+     * Get the unfiltered velocity of the mechanism.
+     * @return AngularVelocity of unfiltered mechanism velocity.
+     */
     public AngularVelocity getUnfilteredMechanismVelocity() {
         // if (exists(0)) return devices.get(0).device.getVelocity().getValue().div(devices.get(0).ratio);
         if (exists(0)) return devices.get(0).device.getVelocity().getValue();
         return RotationsPerSecond.of(0);
     }
 
+    /**
+     * Get the filtered velocity of the mechanism.
+     * @return AngularVelocity of the filtered mechanism velocity.
+     */
     public AngularVelocity getMechanismVelocity() {
         return mechanismVelocityFilteredValue;
     }
 
-    public AngularVelocity getMechanismVelocitySetpoint() {
+    /**
+     * Get the velocity setpoint of the mechanism.
+     * @return AngularVelocity of the mechanism's setpoint.
+     */
+    public AngularVelocity getVelocitySetpoint() {
         return mechanismVelocitySetpoint;
     }
 
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Angle tolerance in both the positive and negative direction.
+     * @return Boolean object of whether the mechanism's angle is within tolerance.
+     */
     public Trigger isAtSetpoint(AngularVelocity tolerance) {
-        return new Trigger(() -> getMechanismVelocity().isNear(getMechanismVelocitySetpoint(), tolerance));
+        return new Trigger(() -> getMechanismVelocity().isNear(getVelocitySetpoint(), tolerance));
     }
 
+    public boolean _isAtSetpoint(AngularVelocity tolerance) {
+        AngularVelocity t = RotationsPerSecond.of(0);
+        synchronized (devices) {
+            for (deviceEntry entry : devices) {
+                t = t.plus(entry.device.getVelocity().getValue());
+            }
+        }
+        t = t.div(numMotors); //TODO: add in constructor
+
+        return t.isNear(getVelocitySetpoint(), tolerance);
+    }
+
+    /**
+     * Publish statistics to NetworkTables. 
+     * Required to run periodically as debouncing and averaging logic is included in this loop.
+     */
     public void telemetrize() {
         mechanismVelocityFilteredValue = RotationsPerSecond.of(mechanismVelocityFilter.calculate(getUnfilteredMechanismVelocity().in(RotationsPerSecond)));
         
@@ -257,30 +355,17 @@ public class MechanismFlywheelTemplate implements Mechanism {
         }
     }
 
-    private boolean _setMechanismVelocity(AngularVelocity vel) {
-        synchronized (devices) {
-            for (deviceEntry device : devices) {
-                StatusCode status = device.device.setControl(c_velocityVoltage.withVelocity(vel));
-                if (status.isError()) {
-                    // TODO: handle errors, out of range error
-                }
-            }
-        }
+    /**
+     * Command a velocity setpoint of the mechanism relative to 0, where +ive is clockwise.
+     * @param vel Velocity setpoint relative to 0.
+     */
+    private void _setMechanismVelocity(AngularVelocity vel) {
         mechanismVelocitySetpoint = vel;
-        return true;
-    }
-    
-    public boolean stopMotors() {
         synchronized (devices) {
             for (deviceEntry device : devices) {
-                StatusCode status = device.device.setControl(c_coastOut);
-                if (status.isError()) {
-                    // TODO: handle errors
-                }
+                device.device.setControl(c_velocityVoltage.withVelocity(vel));
             }
         }
-        mechanismVelocitySetpoint = RotationsPerSecond.of(0);
-        return true;
     }
 
     public void simulationPeriodic() {

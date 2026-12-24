@@ -317,7 +317,7 @@ void setup() {
   usb_hid_kbd.begin();
 
   FastLED.addLeds<LED_TYPE, LED_PIN, LED_CORDER>(ledEstopStrip, LED_NUM);
-  FastLED.setBrightness(32);
+  FastLED.setBrightness(200);
 
   buttonMatrix.begin();
   buttonMatrix.attachGlobalPressCallbackEvent(buttonPressed);
@@ -341,13 +341,13 @@ void updateLedPatternFromRumble() {
   } else if (rumbleL == 4) { // teleop, and enabled!
     currentPalette = pTeleop;
   }
-  if (rumbleR == 0) { // change brightness based on right rumble
-    FastLED.setBrightness(32);
-  } else if (rumbleR == 1) {
-    FastLED.setBrightness(16);
-  } else if (rumbleR == 2) {
-    FastLED.setBrightness(8);
-  }
+  // if (rumbleR == 0) { // change brightness based on right rumble
+  //   FastLED.setBrightness(32);
+  // } else if (rumbleR == 1) {
+  //   FastLED.setBrightness(16);
+  // } else if (rumbleR == 2) {
+  //   FastLED.setBrightness(8);
+  // }
 }
 
 void loop() {

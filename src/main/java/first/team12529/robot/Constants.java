@@ -1,9 +1,5 @@
 package first.team12529.robot;
 
-import static org.wpilib.units.Units.Volts;
-
-import org.wpilib.units.measure.Voltage;
-
 public final class Constants {
     public static final class Hardware {
         // Swerve takes up the CAN network up to value 12, thus, all motors must be assigned ID's of 13 or higher.
@@ -53,9 +49,6 @@ public final class Constants {
     }
 
     public static final class Controller {
-        // sticks first, buttons next
-        // always play with the sticks before you play with the buttons amirite
-        // absolute cinema
         public static final int kDriverControllerPort = 0;
         public static final int kOperatorControllerPort = 1;
     }
@@ -63,12 +56,8 @@ public final class Constants {
     public static final class Vision {
         public static final String kCameraAlphaName = "CameraAlpha";
         // public static final String kCameraBetaName = "PLACEHOLDER"; // currently unused
-
-        public final Integer[] tagsHubRed = {8, 9, 10, 11};
-        public final Integer[] tagsHubBlue = {24, 25, 26, 27};
     }
     
-
     public static class Led {
         // list of all things the leds could display
         public static enum StatusList {
@@ -77,11 +66,10 @@ public final class Constants {
             DISCONNECT,
             DISABLED,
             ESTOPPED,
-            TELEOP,           
+            TELEOP,   
             AUTONOMOUS,
             DSCONNECTED,
             DSDISCONNECTED,
-            DEBUG, // secondary overrides enabled
 
             // robot aligned but shooter is not spun up
             ALIGNED,
@@ -94,31 +82,12 @@ public final class Constants {
     }
 
     public static class Shooter {
-        public static final double kControlRatio = (1.0);
-        public static final double kMaxOutput = 0.975; // Limit the maximum percentage output applied to the shooter motors to avoid overdraw
-        public static final double setpointDeadband = 150;
     }
 
-    public static class Hood {
-        public static final double kControlRatio = (1.0);
-        public static final double kMaxOutput = 0.1;
+    public static class Hood {}
 
+    public static class Feeder {}
 
-        public static final double kAngleExtended = 45;
-        public static final double kAngleHomed = 67;
-        public static final double kCountExtended = 2;
-
-        public static final double kdefaultKp = 2;
-        public static final double kdefaultKi = 1;
-        public static final double kdefaultKd = 0;
-    }
-
-    public static class Feeder {
-        public static final double kControlRatio = 1;
-        public static final double kFeedSpeed = 0.8;
-        public static final Voltage kFeedVoltage = Volts.of(10);
-    }
-    
     public static class DS {
         public static enum GameState {
             NONE,

@@ -126,7 +126,6 @@ public class Robot extends OpModeRobot {
 
 	@Override
 	public void simulationPeriodic() {
-		// m_flywheel.simulationPeriodic();
 		m_shooter.simulationPeriodic();
 		m_hood.simulationPeriodic();
 		m_feeder.simulationPeriodic();

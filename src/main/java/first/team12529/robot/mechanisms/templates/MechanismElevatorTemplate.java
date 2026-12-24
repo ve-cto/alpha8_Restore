@@ -1,7 +1,6 @@
 package first.team12529.robot.mechanisms.templates;
 
 import static org.wpilib.units.Units.Centimeters;
-import static org.wpilib.units.Units.Kilogram;
 import static org.wpilib.units.Units.Kilograms;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.Milliseconds;
@@ -28,7 +27,6 @@ import org.wpilib.simulation.ElevatorSim;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
 import org.wpilib.telemetry.Telemetry;
-import org.wpilib.telemetry.TelemetryEntry;
 import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.tunable.TunableDouble;
 import org.wpilib.tunable.Tunables;
@@ -45,9 +43,7 @@ import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.CoastOut;
-import com.ctre.phoenix6.controls.MotionMagicVelocityDutyCycle;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
-import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.controls.StaticBrake;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
@@ -96,17 +92,15 @@ public class MechanismElevatorTemplate implements Mechanism {
 
     private TalonFXConfiguration motorConfig = new TalonFXConfiguration(); // TODO: NOT DO THIS AAHHHHH, at least, not share this configuration between motor objects, see ArmTemplate and copy from that (config in record)
 
-    private record deviceEntry(
+    private record deviceEntry( // TODO: motor config in here
         String name,
-        TalonFX device,
-        Distance drumRadius
+        TalonFX device
     ) {}
     private final List<deviceEntry> devices = Collections.synchronizedList(new ArrayList<>());
     
     private record simDeviceEntry(
         TalonFXSimState tfxsim,
-        double gearing,
-        Distance drumRadius
+        double gearing
     ) {}
     private final List<simDeviceEntry> simDevices = Collections.synchronizedList(new ArrayList<>());
 
@@ -128,7 +122,7 @@ public class MechanismElevatorTemplate implements Mechanism {
         tunablekA = Tunables.addDouble(name + "/kA", 0.0);
         tunableApplyGains = Tunables.addBoolean(name + "/Apply Gains", false);
 
-        // kRotationsPer1M = Rotations.of(gearing / (2*Math.PI*drumRadius.in(Meters))); // use this one if sensorToMechanismRatio is 1
+        // kRotationsPer1M = Rotations.of(gearing / (2*Math.PI*drumRadius.in(Meters))); // use this one if sensorToMechanismRatio is 1 (?)
         kRotationsPer1M = Rotations.of(1 / (2*Math.PI*drumRadius.in(Meters))); 
 
         if (RobotBase.isSimulation()) {
@@ -145,6 +139,10 @@ public class MechanismElevatorTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Publish statistics to NetworkTables. 
+     * Required to run periodically as debouncing and averaging logic is included in this loop.
+     */
     public void telemetrize() {
         f_homeSwitchDebouncer.calculate(getRawHomeSwitch());
         if (tunableApplyGains.getAsBoolean()) {
@@ -152,7 +150,7 @@ public class MechanismElevatorTemplate implements Mechanism {
             setGains(tunablekP.get(), tunablekI.get(), tunablekD.get(), tunablekG.get(), tunablekS.get(), tunablekV.get(), tunablekA.get());
         }
 
-        Telemetry.log(name + "/isAtSetpoint", isAtSetpoint(Centimeters.of(5)).getAsBoolean());
+        Telemetry.log(name + "/isAtSetpoint", _isAtSetpoint(Centimeters.of(5)));
         Telemetry.log(name + "/getHomeSwitch", getHomeSwitch());
         Telemetry.log(name + "/setpoint/distanceMeters", getDistanceSetpoint().in(Meters));
         Telemetry.log(name + "/setpoint/angleRotations", getAngleSetpoint().in(Rotations));
@@ -172,10 +170,23 @@ public class MechanismElevatorTemplate implements Mechanism {
         }
     }
     
+    /**
+     * Get whether a device of a given (local) ID exists within this Mechanism.
+     * @param id ID to check
+     * @return True if device exists
+     */
     private boolean exists(int id) {
         return id >= 0 && id < devices.size();
     }
 
+    /**
+     * Create a new TalonFX object into this Mechanism with given information.
+     * @param name Readable device name 
+     * @param deviceId CAN ID of device on local bus
+     * @param bus CANBus object that device is present on
+     * @param invert InvertedValue of the rotational invert of the device
+     * @return
+     */
     public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert) {
         int id = devices.size();
         TalonFX device = new TalonFX(deviceId, bus);
@@ -183,18 +194,29 @@ public class MechanismElevatorTemplate implements Mechanism {
         FeedbackConfigs fconfig = new FeedbackConfigs().withSensorToMechanismRatio(this.gearing).withFeedbackSensorSource(FeedbackSensorSourceValue.RotorSensor);
         this.motorConfig = this.motorConfig.withFeedback(fconfig).withMotorOutput(mconfig);
         device.getConfigurator().apply(this.motorConfig);
-        deviceEntry entry = new deviceEntry(name, device, drumRadius);
+        deviceEntry entry = new deviceEntry(name, device);
 
         devices.add(entry);
         kCANUtil.registerDevice(name, deviceId, bus, CANUtil.DeviceType.TalonFX, devices.get(id).device);
         if (!RobotBase.isReal()) {
             TalonFXSimState tfxsim = device.getSimState();
-            simDeviceEntry sEntry = new simDeviceEntry(tfxsim, gearing, drumRadius);
+            simDeviceEntry sEntry = new simDeviceEntry(tfxsim, gearing);
             simDevices.add(sEntry);
         }
         return id;
     }
 
+    /**
+     * Configure the PID+ gains of the devices in this mechanism.
+     * @implNote All devices in this mechanism are configured with this method.
+     * @param kP
+     * @param kI
+     * @param kD
+     * @param kG
+     * @param kS
+     * @param kV
+     * @param kA
+     */
     public void setGains(double kP, double kI, double kD, double kG, double kS, double kV, double kA) {
         Slot0Configs gains = new Slot0Configs()
             .withKP(kP)
@@ -209,7 +231,10 @@ public class MechanismElevatorTemplate implements Mechanism {
         applyConfig(motorConfig.withSlot0(gains));
     }
 
- 
+    /**
+     * Command a height setpoint of the mechanism relative to the mechanism's homed position using MotionMagic.
+     * @param height Height setpoint relative to home.
+     */
     private void _goToHeight(Distance height) {
         Angle targetRotations = Rotations.of(height.in(Meters) * kRotationsPer1M.in(Rotations));
         distanceSetpoint = height;
@@ -221,17 +246,27 @@ public class MechanismElevatorTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Override the mechanism's angle setpoint with a new value.
+     * @param angle New setpoint
+     */
     private void overrideSetpoint(Distance height) {
         Angle targetRotations = Rotations.of(height.in(Meters) * kRotationsPer1M.in(Rotations));
         distanceSetpoint = height;
         angleSetpoint = targetRotations;
     }
 
+    /**
+     * Command a height setpoint of the mechanism relative to its' homed position.
+     * @param height Height setpoint.
+     * @return Repeating command.
+     */
     public Command goToHeight(Distance height) {
         return run(coroutine -> {
             overrideSetpoint(height);
             // bAlerts.newAlert("Setpoint overwritten!!");
-            while (!isAtSetpoint(Centimeters.of(10)).getAsBoolean()) {
+            while (true) {
+            // while (!isAtSetpoint(Centimeters.of(10)).getAsBoolean()) {
                 // bAlerts.newAlert("Entered while loop!");
                 _goToHeight(height);
                 coroutine.yield();
@@ -239,6 +274,12 @@ public class MechanismElevatorTemplate implements Mechanism {
         }).named(name + ".goToHeight");
     }
 
+    /**
+     * Command the mechanism to home and reset its position.
+     * @implNote This command assumes a limit switch is located at the mechanism's minimum height, defined in this class's constructor.
+     * @implNote If this command is called and the mechanism begins homing, and the limit switch is triggered by some other object that is not connected to the mechanism, homing will terminate and create an Alert.
+     * @return Command that ends when either successfully homed, timed out, or with a false home.
+     */
     public Command home() {
         return run(coroutine -> {
             if (RobotBase.isReal()) {
@@ -281,6 +322,11 @@ public class MechanismElevatorTemplate implements Mechanism {
         }).named(name + ".home");
     }
 
+    /**
+     * Command the mechanism to StaticBrake, naturally counteracting movement.
+     * Note that this may not guarantee no movement.
+     * @return Repeating command.
+     */
     public Command staticBrake() {
         return run(coroutine -> {
             synchronized (devices) {
@@ -291,6 +337,10 @@ public class MechanismElevatorTemplate implements Mechanism {
         }).named(name + ".staticBrake");
     }
 
+    /**
+     * Command the mechanism to CoastOut, removing all power and restrictions to the motors.
+     * @return Repeating command.
+     */
     public Command coast() {
         return run(coroutine -> {
             synchronized (devices) {
@@ -301,6 +351,10 @@ public class MechanismElevatorTemplate implements Mechanism {
         }).named(name + ".coast");
     }
 
+    /**
+     * Reset the mechanism's position to its minimum height defined in this class's constructor.
+     * This is a blocking method as it configures TalonFX objects.
+     */
     private void resetPosition() {
         synchronized (devices) {
             if (RobotBase.isSimulation()) {
@@ -311,20 +365,42 @@ public class MechanismElevatorTemplate implements Mechanism {
             }
         }
     }
+    
+    /**
+     * Get whether the mechanism's homing switch is triggered.
+     * @return True if the switch is triggered.
+     */
     private boolean getRawHomeSwitch() {
         return s_homeSwitch.get();
     }
+    /**
+     * Get whether the mechanism's homing switch is triggered after debouncing.
+     * @return True if the debounced switch is triggered.
+     */
     public boolean getHomeSwitch() {
         return f_homeSwitchDebouncer.calculate(getRawHomeSwitch());
     }
 
+    /**
+     * Get the mechanism's height setpoint.
+     * @return Distance of the mechanism's setpoint relative to its' homed position.
+     */
     public Distance getDistanceSetpoint() {
         return distanceSetpoint;
     }
+    /**
+     * Get the mechanism's setpoint in motor rotations.
+     * @return Angle of the mechanism's setpoint in motor rotations.
+     */
     public Angle getAngleSetpoint() {
         return angleSetpoint;
     }
 
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Angle tolerance in both the positive and negative direction.
+     * @return Boolean object of whether the mechanism's angle is within tolerance.
+     */
     private boolean _isAtSetpoint(Angle tolerance) {
         Angle t = Rotations.of(0);
         synchronized (devices) {
@@ -336,10 +412,21 @@ public class MechanismElevatorTemplate implements Mechanism {
 
         return t.isNear(getAngleSetpoint(), tolerance);
     }
+
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Angle tolerance in both the positive and negative direction.
+     * @return Trigger object of whether the mechanism's angle is within tolerance.
+     */
     public Trigger isAtSetpoint(Angle tolerance) {
         return new Trigger(() -> _isAtSetpoint(tolerance));
     }
 
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Distance tolerance in both the positive and negative direction.
+     * @return Boolean object of whether the mechanism's height is within tolerance.
+     */
     private boolean _isAtSetpoint(Distance tolerance) {
         // Distance t = Meters.of(0);
         // synchronized (devices) {
@@ -355,10 +442,22 @@ public class MechanismElevatorTemplate implements Mechanism {
 
         return position.isNear(getDistanceSetpoint(), tolerance);
     }
+
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Distance tolerance in both the positive and negative direction.
+     * @return Trigger object of whether the mechanism's height is within tolerance.
+     */
     public Trigger isAtSetpoint(Distance tolerance) {
         return new Trigger(() -> _isAtSetpoint(tolerance));
     }
 
+    /**
+     * Configure the MotionMagic constants of the devices in this mechanism.
+     * @param cruise MotionMagic cruise velocity target. (rps)
+     * @param acceleration MotionMagic acceleration target. (rps^2)
+     * @param jerk MotionMagic jerk target. (rps^3)
+     */
     public void setMotionMagic(double cruise, double acceleration, double jerk) {
         MotionMagicConfigs mm = motorConfig.MotionMagic;
         mm.MotionMagicAcceleration = acceleration;
@@ -369,6 +468,12 @@ public class MechanismElevatorTemplate implements Mechanism {
         applyConfig(motorConfig);
     }
 
+    //TODO: copy how this is handled in MechanismArmTemplate (using consumers)
+    //TODO: make sure this doesn't override stuff like motor inversion
+    /**
+     * Apply a TalonFXConfiguration to all devices in this mechanism.
+     * @param update 
+     */
     public void applyConfig(TalonFXConfiguration config) {
         synchronized (devices) {
             for (deviceEntry entry : devices) {
@@ -382,7 +487,7 @@ public class MechanismElevatorTemplate implements Mechanism {
         esim.update(0.020);
         for (simDeviceEntry sEntry : simDevices) {
             sEntry.tfxsim.setSupplyVoltage(RobotController.getBatteryVoltage());
-            double circumference = 2.0 * Math.PI * sEntry.drumRadius.in(Meters);
+            double circumference = 2.0 * Math.PI * drumRadius.in(Meters);
             double rotorRotations = (esim.getPosition() / circumference) * sEntry.gearing;
             double rotorRps = (esim.getVelocity() / circumference) * sEntry.gearing;
 

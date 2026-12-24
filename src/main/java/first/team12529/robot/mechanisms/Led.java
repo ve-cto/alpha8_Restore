@@ -83,8 +83,6 @@ public class Led implements Mechanism {
     private LEDPattern pAligned = LEDPattern.solid(Color.AQUAMARINE).atBrightness(Percent.of(100));
     private LEDPattern pNotready = LEDPattern.solid(Color.CRIMSON).atBrightness(Percent.of(100));
 
-    private LEDPattern pDebug = LEDPattern.solid(Color.ORANGE).atBrightness(Percent.of(100)).breathe(Second.of(3));
-
     private LEDPattern pDSConnected = LEDPattern.solid(Color.AQUAMARINE).atBrightness(Percent.of(100));
     private LEDPattern pDSDisconnected = LEDPattern.solid(Color.CRIMSON).atBrightness(Percent.of(100));
 
@@ -130,9 +128,6 @@ public class Led implements Mechanism {
                 break;
             case AUTONOMOUS:
                 pAutonomous.applyTo(this.l_ledBuffer);
-                break;
-            case DEBUG:
-                pDebug.applyTo(this.l_ledBuffer);
                 break;
             case DSCONNECTED:
                 pDSConnected.applyTo(this.l_ledBuffer);

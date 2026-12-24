@@ -44,11 +44,11 @@ public class DefaultTeleopOpMode extends PeriodicOpMode {
                 .withRotationalRate(-primaryJoystick.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
         ));
 
-        robot.m_shooter.setDefaultCommand(robot.m_shooter.stop());
+        robot.m_shooter.setDefaultCommand(robot.m_shooter.coast());
         robot.m_hood.setDefaultCommand(robot.m_hood.home(Seconds.of(3)));
-        robot.m_intake.setDefaultCommand(robot.m_intake.stop());
+        robot.m_intake.setDefaultCommand(robot.m_intake.coast());
         robot.m_stopper.setDefaultCommand(robot.m_stopper.extend());
-        robot.m_feeder.setDefaultCommand(robot.m_feeder.stop());
+        robot.m_feeder.setDefaultCommand(robot.m_feeder.coast());
 
         shootAtTarget = new ShootAtTarget(
             robot,

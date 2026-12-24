@@ -1,12 +1,8 @@
 package first.team12529.robot.mechanisms.templates;
 
-import static org.wpilib.units.Units.Centimeters;
 import static org.wpilib.units.Units.Degrees;
-import static org.wpilib.units.Units.Kilogram;
-import static org.wpilib.units.Units.Kilograms;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.Milliseconds;
-import static org.wpilib.units.Units.Radian;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.Rotations;
 import static org.wpilib.units.Units.RotationsPerSecond;
@@ -33,13 +29,12 @@ import org.wpilib.simulation.SingleJointedArmSim;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
 import org.wpilib.telemetry.Telemetry;
-import org.wpilib.telemetry.TelemetryEntry;
 import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.tunable.TunableDouble;
 import org.wpilib.tunable.Tunables;
-import org.wpilib.units.MomentOfInertiaUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Distance;
+import org.wpilib.units.measure.Time;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert.Level;
 
@@ -142,6 +137,10 @@ public class MechanismArmTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Publish statistics to NetworkTables. 
+     * Required to run periodically as debouncing and averaging logic is included in this loop.
+     */
     public void telemetrize() {
         f_homeSwitchDebouncer.calculate(getRawHomeSwitch());
         if (tunableApplyGains.getAsBoolean()) {
@@ -171,10 +170,23 @@ public class MechanismArmTemplate implements Mechanism {
         }
     }
     
+    /**
+     * Get whether a device of a given (local) ID exists within this Mechanism.
+     * @param id ID to check
+     * @return True if device exists
+     */
     private boolean exists(int id) {
         return id >= 0 && id < devices.size();
     }
 
+    /**
+     * Create a new TalonFX object into this Mechanism with given information.
+     * @param name Readable device name 
+     * @param deviceId CAN ID of device on local bus
+     * @param bus CANBus object that device is present on
+     * @param invert InvertedValue of the rotational invert of the device
+     * @return
+     */
     public int addDevice(String name, int deviceId, CANBus bus, InvertedValue invert) {
         int id = devices.size();
         TalonFX device = new TalonFX(deviceId, bus);
@@ -198,6 +210,17 @@ public class MechanismArmTemplate implements Mechanism {
         return id;
     }
 
+    /**
+     * Configure the PID+ gains of the devices in this mechanism.
+     * @implNote All devices in this mechanism are configured with this method.
+     * @param kP
+     * @param kI
+     * @param kD
+     * @param kG
+     * @param kS
+     * @param kV
+     * @param kA
+     */
     public void setGains(double kP, double kI, double kD, double kG, double kS, double kV, double kA) {
         Slot0Configs gains = new Slot0Configs()
             .withKP(kP)
@@ -212,7 +235,12 @@ public class MechanismArmTemplate implements Mechanism {
         applyConfig(config -> config.Slot0 = gains);
     }
 
+    /**
+     * Command an angle setpoint of the mechanism relative to the horizontal (where -ive is downwards) using MotionMagic.
+     * @param angle Angle setpoint relative to the horizontal.
+     */
     private void _goToAngle(Angle angle) {
+        overrideSetpoint(angle);
         synchronized (devices) {
             for (deviceEntry entry : devices) {
                 entry.device.setControl(c_motionMagicvoltage.withPosition(angle)); // is this changed by SensorToMechanismRatio? can we just do this?
@@ -220,10 +248,19 @@ public class MechanismArmTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Override the mechanism's angle setpoint with a new value.
+     * @param angle New setpoint
+     */
     public void overrideSetpoint(Angle angle) {
         this.angleSetpoint = angle;
     }
 
+    /**
+     * Return the averaged angle of the mechanism relative to the horizontal.
+     * @implNote All motors in this mechanism positions' are averaged and returned in this method. 
+     * @return Angle of the mechanism relative to the horizontal.
+     */
     public Angle getMechanismAngle() {
         Angle t = Rotations.of(0);
         synchronized (devices) {
@@ -236,6 +273,11 @@ public class MechanismArmTemplate implements Mechanism {
         return t;
     }
 
+    /**
+     * Command an angle setpoint of the mechanism relative to the horizontal (where -ive is downwards) using MotionMagic.
+     * @param angle Angle setpoint relative to the horizontal.
+     * @return Repeating command.
+     */
     public Command goToAngle(Supplier<Angle> angle) {
         return run(coroutine -> {
             Supplier<Angle> target = angle;
@@ -266,7 +308,12 @@ public class MechanismArmTemplate implements Mechanism {
         }).named(name + ".goToAngle");
     }
 
-    private boolean _isAtSetpoint(Angle tolerance) {
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Angle tolerance in both the positive and negative direction.
+     * @return Boolean object of whether the mechanism's angle is within tolerance.
+     */
+    public boolean _isAtSetpoint(Angle tolerance) {
         Angle t = Rotations.of(0);
         synchronized (devices) {
             for (deviceEntry entry : devices) {
@@ -277,89 +324,126 @@ public class MechanismArmTemplate implements Mechanism {
 
         return t.isNear(getAngleSetpoint(), tolerance);
     }
+
+    /**
+     * Get whether the mechanism's current position is within a tolerance of the mechanism's setpoint.
+     * @param tolerance Angle tolerance in both the positive and negative direction.
+     * @return Trigger object of whether the mechanism's angle is within tolerance.
+     */
     public Trigger isAtSetpoint(Angle tolerance) {
         return new Trigger(() -> _isAtSetpoint(tolerance));
     }
 
+    /**
+     * Get the mechanism's angle setpoint.
+     * @return Angle of the mechanism's setpoint relative to the horizontal.
+     */
     public Angle getAngleSetpoint() {
         return angleSetpoint;
     }
 
+    /**
+     * Command the mechanism to hold its current position using MotionMagic.
+     * @return Repeating command.
+     */
     public Command hold() {
         return run(coroutine -> {
             Angle holdTarget = getMechanismAngle();
             overrideSetpoint(holdTarget);
             while (true) {
-                goToAngle(() -> holdTarget);
+                coroutine.await(goToAngle(() -> holdTarget));
                 coroutine.yield();
             }
         }).named(name + ".hold");
     }
 
     // TODO:
-    // public Command home() {
-    //     return run(coroutine -> {
-    //         if (RobotBase.isReal()) {
-    //             Timer timeout = Timer.createStarted();
+    /**
+     * Command the mechanism to home and reset its position.
+     * @implNote This command assumes a limit switch is located at the mechanism's minimum angle, defined in this class's constructor.
+     * @return Command that ends when either successfully homed, timed out, or with a false home.
+     * @implNote If this command is called and the mechanism begins homing, and the limit switch is triggered by some other object that is not connected to the mechanism, homing will terminate and create an Alert.
+     */
+    public Command home(Time timeout) {
+        return run(coroutine -> {
+            if (RobotBase.isReal()) {
+                Timer timeoutt = Timer.createStarted();
+                overrideSetpoint(minAngle);
+                while (!(getRawHomeSwitch() || timeoutt.hasElapsed(3))) {
+                    synchronized (devices) {
+                        for (deviceEntry entry : devices) {
+                            entry.device.setVoltage(homingVoltage);
+                        }
+                    }  
+                    coroutine.yield();
+                }
+                synchronized (devices) {
+                        for (deviceEntry entry : devices) {
+                            entry.device.setControl(c_staticBrake);
+                        }
+                    }
+                coroutine.wait(Milliseconds.of(100));
+                if (getHomeSwitch()) {
+                    resetPosition();
+                } else {
+                    if (timeoutt.hasElapsed(timeout)) {
+                        bAlerts.newAlert("MechanismArmTemplate object '" + name + "' attempted homing but could not complete, due to the timeout being elapsed.", Level.HIGH, name + "Alerts");
+                        return;
+                    }
+                    if (!getHomeSwitch()) {
+                        bAlerts.newAlert("MechanismArmTemplate object '" + name + "' attempted homing but could not complete, due to the switch being accidentally triggered during homing.", Level.HIGH, name + "Alerts");
+                        return;
+                    }
+                    resetPosition(); // if we get here, then the timeout has NOT elapsed, but the switch IS pressed, therefor gravity or momentum PROBABLY brought the elevator down to the switch.
+                    bAlerts.newAlert("MechanismArmTemplate object '" + name + "' attempted homing and succeeded, however with unusual complications. Consult the programmer for more information.", Level.MEDIUM, name + "Alerts");
+                    return;
+                }
+            } else { // simulation
+                overrideSetpoint(minAngle);
+                resetPosition();
                 
-    //             while (!(getRawHomeSwitch() || timeout.hasElapsed(3))) {
-    //                 synchronized (devices) {
-    //                     for (deviceEntry entry : devices) {
-    //                         entry.device.setVoltage(homingVoltage);
-    //                     }
-    //                 }  
-    //                 coroutine.yield();
-    //             }
-    //             synchronized (devices) {
-    //                     for (deviceEntry entry : devices) {
-    //                         entry.device.setControl(c_staticBrake);
-    //                     }
-    //                 }
-    //             coroutine.wait(Milliseconds.of(100));
-    //             if (getHomeSwitch()) {
-    //                 resetPosition();
-    //             } else {
-    //                 if (timeout.hasElapsed(3)) {
-    //                     bAlerts.newAlert("MechanismArmTemplate object '" + name + "' attempted homing but could not complete, due to the timeout being elapsed.", Level.HIGH, name + "Alerts");
-    //                     return;
-    //                 }
-    //                 if (!getHomeSwitch()) {
-    //                     bAlerts.newAlert("MechanismArmTemplate object '" + name + "' attempted homing but could not complete, due to the switch being accidentally triggered during homing.", Level.HIGH, name + "Alerts");
-    //                     return;
-    //                 }
-    //                 resetPosition(); // if we get here, then the timeout has NOT elapsed, but the switch IS pressed, therefor gravity or momentum PROBABLY brought the elevator down to the switch.
-    //                 bAlerts.newAlert("MechanismArmTemplate object '" + name + "' attempted homing and succeeded, however with unusual complications. Consult the programmer for more information.", Level.MEDIUM, name + "Alerts");
-    //                 return;
-    //             }
-    //         } else { // simulation
-    //             overrideSetpoint(Meters.of(0));
-    //             resetPosition();
-                
-    //         }
-    //     }).named(name + ".home");
-    // }
+            }
+        }).named(name + ".home");
+    }
 
+    /**
+     * Command the mechanism to StaticBrake, naturally counteracting movement.
+     * Note that this may not guarantee no movement.
+     * @return Repeating command.
+     */
     public Command staticBrake() {
         return run(coroutine -> {
-            synchronized (devices) {
-            for (deviceEntry entry : devices) {
-                entry.device.setControl(c_staticBrake);
+            while (true) {
+                synchronized (devices) {
+                    for (deviceEntry entry : devices) {
+                        entry.device.setControl(c_staticBrake);
+                    }
             }
         }
         }).named(name + ".staticBrake");
     }
 
+    // TODO: reset setpoint here?
+    /**
+     * Command the mechanism to CoastOut, removing all power and restrictions to the motors.
+     * @return Repeating command.
+     */
     public Command coast() {
         return run(coroutine -> {
-            angleSetpoint = minAngle;
-            synchronized (devices) {
-            for (deviceEntry entry : devices) {
-                entry.device.setControl(c_coastOut);
+            while (true) {
+                synchronized (devices) {
+                    for (deviceEntry entry : devices) {
+                        entry.device.setControl(c_coastOut);
+                    }
+                }
             }
-        }
         }).named(name + ".coast");
     }
 
+    /**
+     * Reset the mechanism's position to its minimum angle defined in this class's constructor.
+     * This is a blocking method as it configures TalonFX objects.
+     */
     private void resetPosition() {
         if (RobotBase.isSimulation()) {
             asim.setState(minAngle.in(Radians), 0);
@@ -371,52 +455,27 @@ public class MechanismArmTemplate implements Mechanism {
         }
     }
 
+    /**
+     * Get whether the mechanism's homing switch is triggered.
+     * @return True if the switch is triggered.
+     */
     private boolean getRawHomeSwitch() {
         return s_homeSwitch.get();
     }
+    /**
+     * Get whether the mechanism's homing switch is triggered after debouncing.
+     * @return True if the debounced switch is triggered.
+     */
     public boolean getHomeSwitch() {
         return f_homeSwitchDebouncer.calculate(getRawHomeSwitch());
     }
 
-    // public Distance getDistanceSetpoint() {
-    //     return distanceSetpoint;
-    // }
-    // public Angle getAngleSetpoint() {
-    //     return angleSetpoint;
-    // }
-
-    // private boolean _isAtSetpoint(Angle tolerance) {
-    //     Angle t = Rotations.of(0);
-    //     synchronized (devices) {
-    //         for (deviceEntry entry : devices) {
-    //             t = t.plus(entry.device.getPosition().getValue());
-    //         }
-    //     }
-    //     t = t.div(numMotors);
-
-    //     return t.isNear(getAngleSetpoint(), tolerance);
-    // }
-    // public Trigger isAtSetpoint(Angle tolerance) {
-    //     return new Trigger(() -> _isAtSetpoint(tolerance));
-    // }
-
-    // private boolean _isAtSetpoint(Distance tolerance) {
-    //     Distance t = Meters.of(0);
-    //     // synchronized (devices) {
-    //     //     for (deviceEntry entry : devices) {
-    //     //         t = t.plus(Meters.of(entry.device.getPosition().getValue().in(Rotations) * kRotationsPer1M.in(Rotations)));
-    //     //     }
-    //     // }
-    //     // t = t.div(numMotors);
-    //     t = Meters.of(devices.get(0).device.getPosition().getValue().in(Rotations));
-    //     // System.out.print(t.toLongString());
-    //     // System.out.println(t.isNear(getDistanceSetpoint(), tolerance));
-    //     return t.isNear(getDistanceSetpoint(), tolerance);
-    // }
-    // public Trigger isAtSetpoint(Distance tolerance) {
-    //     return new Trigger(() -> _isAtSetpoint(tolerance));
-    // }
-
+    /**
+     * Configure the MotionMagic constants of the devices in this mechanism.
+     * @param cruise MotionMagic cruise velocity target. (rps)
+     * @param acceleration MotionMagic acceleration target. (rps^2)
+     * @param jerk MotionMagic jerk target. (rps^3)
+     */
     public void setMotionMagic(double cruise, double acceleration, double jerk) {
         this.mMCruise = cruise;
         this.mMAcceleration = acceleration;
@@ -428,6 +487,11 @@ public class MechanismArmTemplate implements Mechanism {
         });
     }
 
+    //TODO: make sure this doesn't override stuff like motor inversion
+    /**
+     * Apply a TalonFXConfiguration to all devices in this mechanism.
+     * @param update 
+     */
     public void applyConfig(Consumer<TalonFXConfiguration> update) {
         synchronized (devices) {
             for (deviceEntry entry : devices) {
@@ -438,6 +502,8 @@ public class MechanismArmTemplate implements Mechanism {
     }
 
     public void simulationPeriodic() {
+        if (RobotBase.isReal()) return;
+
         if (asim == null || simDevices.isEmpty()) {
             return;
         }

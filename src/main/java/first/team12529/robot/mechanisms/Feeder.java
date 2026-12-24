@@ -22,8 +22,9 @@
 
 package first.team12529.robot.mechanisms;
 
+import static org.wpilib.units.Units.Volts;
+
 import org.wpilib.command3.Command;
-import org.wpilib.command3.Mechanism;
 
 import org.wpilib.hardware.bus.CANPort;
 
@@ -38,7 +39,7 @@ public class Feeder extends MechanismFlywheelTemplate {
     private boolean isFeeding = false;
 
     public Feeder() {
-        super("Feeder", 1, 0.001);
+        super("Feeder", 1, 1, 0.001);
         addDevice("Feeder", Constants.Hardware.kFeederSPXId, new CANBus(CANPort.CAN_S0), InvertedValue.Clockwise_Positive);    
     }
 
@@ -47,23 +48,13 @@ public class Feeder extends MechanismFlywheelTemplate {
         Telemetry.log("Feeder/isFeeding", isFeeding);
     }
 
-    public Command feedCommand() {
+    public Command feed() {
         return run(coroutine -> {
             isFeeding = true;
             while (true) {
-                setAllVoltage(Constants.Feeder.kFeedVoltage);
+                setAllVoltage(Volts.of(10));
                 coroutine.yield();
             }
-        }).whenExited(() -> {isFeeding = false; stopMotors();}).named("Feeder.feedCommand");
-    }
-
-    public Command stop() {
-        return run(coroutine -> {
-            isFeeding = false;
-            while (true) {
-                stopMotors();
-                coroutine.yield();
-            }
-        }).named("Feeder.stop");
+        }).whenExited(() -> {isFeeding = false; coast();}).named("Feeder.feedCommand");
     }
 }

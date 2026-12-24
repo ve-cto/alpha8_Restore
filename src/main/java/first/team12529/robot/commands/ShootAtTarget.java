@@ -42,9 +42,19 @@ public class ShootAtTarget implements Command {
     public String name() {
         return "ShootAtTarget";
     }
-
+    
     @Override
     public void run(Coroutine coroutine) {
+        
+        Trigger ready = robot.m_shooter.isAtSetpoint(RotationsPerSecond.of(3))
+            .and(robot.m_hood.isAtSetpoint(Degrees.of(5)));
+        
+        // bind these commands to the ready trigger, note that this trigger and these bindings are destroyed when the command exits so the commands dont activate when this supercommand is not running   
+        ready.whileTrue(robot.m_stopper.retract())
+            .whileTrue(robot.m_feeder.feed());
+        ready.whileFalse(robot.m_stopper.extend())
+            .whileFalse(robot.m_feeder.coast());
+
         solution = trajectoryCalculator.getHoodShooter(robot.m_drivetrain.getStateCopy(), target.get());
 
         coroutine.fork(
@@ -54,14 +64,8 @@ public class ShootAtTarget implements Command {
             robot.m_intake.setAllVoltage(() -> Volts.of(8))
         );
 
-        Trigger ready = robot.m_shooter.isAtSetpoint(RotationsPerSecond.of(3))
-            .and(robot.m_hood.isAtSetpoint(Degrees.of(5)));
-
-        ready.whileTrue(robot.m_stopper.retract())
-            .whileTrue(robot.m_feeder.feedCommand());
-        ready.whileFalse(robot.m_stopper.extend())
-            .whileFalse(robot.m_feeder.stop());
-
+        // continously update solution variable, as it is volatile it changes the values presented to the mechanisms as doublesuppliers without having to rerun their set methods
+        // and since the stopper and feeder are bound to a trigger, we don't have to manually update them in here either
         while (true) {
             solution = trajectoryCalculator.getHoodShooter(robot.m_drivetrain.getStateCopy(), target.get());
             coroutine.yield();

@@ -1,7 +1,6 @@
 package first.team12529.robot.mechanisms;
 
 import static org.wpilib.units.Units.Degrees;
-import static org.wpilib.units.Units.Meter;
 import static org.wpilib.units.Units.Meters;
 
 import org.wpilib.hardware.bus.CANPort;

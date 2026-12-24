@@ -83,7 +83,7 @@ public class CANUtil implements Mechanism {
     }
 
     public void periodic() {
-        if (initialDelayTimer.hasElapsed(3)) {
+        if (initialDelayTimer.hasElapsed(5)) {
             initialDelayTimer.stop();
         } else {
             return;

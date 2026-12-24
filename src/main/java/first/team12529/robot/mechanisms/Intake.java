@@ -23,25 +23,13 @@
 package first.team12529.robot.mechanisms;
 
 import com.ctre.phoenix6.CANBus;
-import com.ctre.phoenix6.controls.CoastOut;
-import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 
 import first.team12529.robot.Constants;
 import first.team12529.robot.mechanisms.templates.MechanismFlywheelTemplate;
-import first.team12529.robot.util.CANUtil;
 
-import java.util.function.DoubleSupplier;
-import java.util.function.Supplier;
-
-import org.wpilib.command3.Command;
-import org.wpilib.command3.Mechanism;
 import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.units.measure.Voltage;
 
-import static org.wpilib.units.Units.Rotations;
-import static org.wpilib.units.Units.RotationsPerSecond;
-import static org.wpilib.units.Units.Volts;
 import org.wpilib.telemetry.Telemetry;
 
 public class Intake extends MechanismFlywheelTemplate {
@@ -49,7 +37,7 @@ public class Intake extends MechanismFlywheelTemplate {
     private boolean running = false;
 
     public Intake() {
-        super("Intake", 1, 0.001);
+        super("Intake", 1, 1, 0.001);
         addDevice("Intake", Constants.Hardware.kIntakeId, canbus, InvertedValue.Clockwise_Positive);
     }
 

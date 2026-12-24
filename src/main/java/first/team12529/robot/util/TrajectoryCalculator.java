@@ -53,9 +53,9 @@ import org.wpilib.units.measure.Velocity;
 
 
 public class TrajectoryCalculator {
-    private InterpolatingMeasureTreeMap<DistanceUnit, AngularVelocityUnit> shooterSpeedTreeMapPL = new InterpolatingMeasureTreeMap<DistanceUnit, AngularVelocityUnit>();
-    private InterpolatingMeasureTreeMap<DistanceUnit, AngleUnit> hoodAngleTreeMapPL = new InterpolatingMeasureTreeMap<DistanceUnit, AngleUnit>();
-    private InterpolatingMeasureTreeMap<DistanceUnit, TimeUnit> ballAirtimeTreeMapPL = new InterpolatingMeasureTreeMap<DistanceUnit, TimeUnit>();
+    private InterpolatingMeasureTreeMap<DistanceUnit, AngularVelocityUnit> shooterSpeedTreeMapPL = new InterpolatingMeasureTreeMap<>();
+    private InterpolatingMeasureTreeMap<DistanceUnit, AngleUnit> hoodAngleTreeMapPL = new InterpolatingMeasureTreeMap<>();
+    private InterpolatingMeasureTreeMap<DistanceUnit, TimeUnit> ballAirtimeTreeMapPL = new InterpolatingMeasureTreeMap<>();
 
     public TrajectoryCalculator() {
         shooterSpeedTreeMapPL.put(Meters.of(0.9), RotationsPerMinute.of(2700));
